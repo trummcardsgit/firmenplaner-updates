@@ -187,3 +187,5 @@
 /* Original approved artwork for the two RHTFLOW 2.1 modules. */
 .vice-city-theme .sidebar .nav .tp-menu-premium-icon,.vice-city-theme .bottom-nav button .tp-menu-premium-icon{display:block;width:38px;height:38px;object-fit:contain;flex-shrink:0;border-radius:8px;box-shadow:none}
 @media(max-width:680px){.vice-city-theme .bottom-nav button .tp-menu-premium-icon{width:34px;height:34px}}
+
+.tp-ticket-achievements>summary{cursor:pointer;list-style:none}.tp-ticket-achievements>summary::-webkit-details-marker{display:none}.tp-ticket-achievements>summary:after{content:"⌄";margin-left:8px}.tp-ticket-achievements:not([open])>summary:after{content:"›"}

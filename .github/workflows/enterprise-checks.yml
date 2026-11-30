@@ -45,6 +45,7 @@ jobs:
           node cloud/tests/bp-test-art-smoke.mjs
           node cloud/tests/bp-member-cosmetics-smoke.mjs
           node cloud/tests/season-design-smoke.mjs
+          node cloud/tests/ticket-achievements-smoke.mjs
           node cloud/tests/bp-seasons-smoke.mjs
 
   editor-browser:
@@ -129,6 +130,8 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f cloud/tests/bp-seasons-integration.sql
           psql -v ON_ERROR_STOP=1 -f cloud/backend/enterprise-bp-production-art.sql
           psql -v ON_ERROR_STOP=1 -f cloud/tests/bp-launch-integration.sql
+          psql -v ON_ERROR_STOP=1 -f cloud/backend/enterprise-ticket-achievements.sql
+          psql -v ON_ERROR_STOP=1 -f cloud/tests/ticket-achievements-integration.sql
 
   preview:
     needs: [checks, database, editor-browser]
