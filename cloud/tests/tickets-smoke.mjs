@@ -15,3 +15,10 @@ const completed=historical.map(t=>t.id===2?{...t,status:"closed"}:t);
 assert.deepEqual(["all","open","my"].map(category=>countActiveTickets(completed,candidates,"a",category)),[3,1,0]);
 assert.ok(filterTickets(completed,candidates,"a","all","","closed").some(t=>t.id===2));
 console.log("Ticket filtering and active counters passed");
+
+import {readFileSync} from "node:fs";
+const ticketSource=readFileSync(new URL("../public/tickets.js",import.meta.url),"utf8");
+const ticketStyle=readFileSync(new URL("../public/tickets.css",import.meta.url),"utf8");
+assert.ok(ticketSource.includes(`class="tp-ticket-company">'+esc(company(t.company_id))`));
+assert.match(ticketStyle,/\.tp-ticket-card \.tp-ticket-company\{font-size:1\.25rem;font-weight:750;color:#fff;/);
+assert.match(ticketStyle,/@media\(max-width:480px\)\{\.tp-ticket-card \.tp-ticket-company\{font-size:1\.125rem\}/);
