@@ -153,6 +153,6 @@ html.tp-season-active{--vc-pink:var(--season-accent,#ff6bb6);--vc-rose:var(--sea
 
 /* Keep the company prominent in every ticket category and season. */
 .tp-ticket-card .tp-ticket-identity{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;min-width:0;flex:1 1 160px}
-.tp-ticket-card .tp-ticket-company{font-size:1.25rem;font-weight:750;color:#fff;line-height:1.35;overflow-wrap:anywhere;min-width:0}
+.tp-ticket-card .tp-ticket-company{font-size:1.25rem;font-weight:750;color:#7de8e0;line-height:1.35;overflow-wrap:anywhere;min-width:0}
 .tp-ticket-card .tp-ticket-number{font-size:.8rem;white-space:nowrap}
 @media(max-width:480px){.tp-ticket-card .tp-ticket-company{font-size:1.125rem}}
