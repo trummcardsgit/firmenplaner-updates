@@ -1,0 +1,38 @@
+import assert from "node:assert/strict";
+import {JSDOM} from "jsdom";
+import {bpAdminMarkup,createBpSeasonAdmin,generateBattlePass} from "../public/bp-season-admin.js";
+import {callingCardMarkup,profileFrameLevel,applyFrameArt} from "../public/bp-inventory.js";
+import {rewardArtwork} from "../public/bp-art.js";
+const pass={...generateBattlePass("Winter Royale","2026-12-01"),id:3,revision:6,published:true,enabled:false,structure_locked:false};
+const locked={...pass,structure_locked:true};
+for(const [d,restricted] of [[pass,false],[locked,true]]){
+ const doc=new JSDOM(bpAdminMarkup([d],d,[],true)).window.document;
+ assert.equal(doc.querySelector("fieldset").disabled,false);
+ assert.equal(doc.querySelector('[name="reward-name-0"]').disabled,false);
+ assert.equal(doc.querySelector('[name="reward-kind-0"]').disabled,restricted);
+ assert.equal(doc.querySelector('[name="xp_per_level"]').disabled,restricted);
+ assert.equal(doc.querySelector('[name="starts"]').disabled,restricted);
+ assert.equal(doc.querySelector('[name="mission-label-0"]').disabled,false);
+ assert.equal(doc.querySelector('[name="mission-goal-0"]').disabled,restricted);
+ assert.equal(doc.querySelector('[data-bps-art="2"]').disabled,false);
+ assert.match(doc.querySelector('[data-bps-edit]').textContent,/Bearbeiten/);
+ assert.equal(doc.querySelector('[data-bps-publish]'),null);
+ assert.match(doc.querySelector('button[type="submit"]').textContent,/Änderungen speichern/);
+}
+let current=structuredClone(locked),saved=null,calls=[],refresh=0;
+const doc=new JSDOM('<section id="tp-bps-admin"></section>').window.document;doc.defaultView.confirm=()=>true;
+const db={async rpc(fn,args){if(fn==="tp_admin_season_design")return{data:[]};calls.push(args.p_action);if(args.p_action==="list")return{data:[{id:3,name:current.name,published:true,enabled:false,revision:current.revision,starts:current.starts,ends:current.ends,level_count:30}]};if(args.p_action==="get")return{data:structuredClone(current)};if(args.p_action==="save"){assert.equal(args.p_revision,6);saved=structuredClone(args.p_payload);current={...saved,revision:7};return{data:current};}throw Error("Unexpected RPC");}};
+const ctrl=createBpSeasonAdmin({document:doc,db,userId:()=>"admin",isAdmin:()=>true,staging:true,notice:()=>{},fail:e=>{throw e},onChange:async()=>{refresh++}});
+const flush=()=>new Promise(r=>setTimeout(r,0));
+await ctrl.open();doc.querySelector("[data-bps-edit]").click();await flush();
+const name=doc.querySelector('[name="reward-name-0"]');name.value="Büro-Schneepflug";name.dispatchEvent(new doc.defaultView.Event("input",{bubbles:true}));
+assert.match(doc.querySelector("[data-bps-stage]").textContent,/Büro-Schneepflug/);
+doc.querySelector("#tp-bps-form").dispatchEvent(new doc.defaultView.Event("submit",{bubbles:true,cancelable:true}));await flush();
+assert.equal(saved.rewards[0].name,"Büro-Schneepflug");assert.equal(saved.rewards[2].art,pass.rewards[2].art);assert.equal(saved.xp_per_level,1000);assert.equal(saved.published,true);assert.equal(saved.enabled,false);assert.equal(refresh,1);
+const custom={season_id:1,level:30,name:"Edited legacy banner",kind:"Visitenkarte",slot:"banner",art:"./icons/bp-winter-30.svg"};
+assert.match(rewardArtwork(custom),/bp-winter-30.svg/);
+assert.match(callingCardMarkup("Test",{banner:custom}),/bp-winter-30.svg/);
+const frame={season_id:1,level:5,kind:"Profilbildrahmen",art:"./icons/bp-winter-5.svg"};
+assert.equal(profileFrameLevel({frame}),31);
+const node=doc.createElement("span");applyFrameArt(node,{frame});assert.match(node.style.getPropertyValue("--bp-frame-art"),/bp-winter-5.svg/);
+console.log("Existing battle passes: full empty-paused editor, protected progress, live visual save, custom legacy artwork passed");
