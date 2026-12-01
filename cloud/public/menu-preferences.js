@@ -66,12 +66,13 @@ export function bindMenuGroups(doc){
 }
 export function applyMenu(document,value,isAdmin,activeView){
  const p=normalizeMenu(value),s=groupContext(document),visible=new Set(visibleMenu(p,isAdmin));applyTicketOrder(document,p.ticket_order);
+ // The desktop recovery control is in .side-bottom, not inside #nav.
+ for(const adjust of document.querySelectorAll("[data-menu-customize]"))adjust.hidden=false;
  if(s.view!==activeView){s.view=activeView;s.desktop=groupFor(activeView)||null;s.mobile=null;}
  for(const root of document.querySelectorAll("#nav,.bottom-nav")){
   const buttons=new Map([...root.querySelectorAll(":scope > button[data-view]")].map(b=>[b.dataset.view,b]));
   const groups=new Map([...root.querySelectorAll(":scope > button[data-menu-group]")].map(b=>[b.dataset.menuGroup,b]));
   const adjust=root.querySelector(":scope > [data-menu-customize]"),submenu=root.querySelector("#tp-ticket-subnav");
-  if(adjust)adjust.hidden=false;
   for(const key of [...new Set(p.menu_order.map(topKey))]){
    const g=groups.get(key);
    if(g){g.hidden=!groupViews(key).some(v=>visible.has(v));root.insertBefore(g,adjust||null);const panel=document.getElementById(g.getAttribute("aria-controls"));if(panel&&panel.parentElement===root)root.insertBefore(panel,adjust||null);continue;}

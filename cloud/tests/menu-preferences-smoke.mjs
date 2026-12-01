@@ -106,7 +106,7 @@ assert.equal(doc.querySelector('[data-menu-child="admin"]').checked,false);
 await doc.getElementById("tp-menu-form").onsubmit({preventDefault(){}});
 assert.deepEqual(new Set(saved.hidden_items),new Set(["tickets","inventory","settings","admin"]));
 applyMenu(doc,saved,true,"tickets");
-for(const root of ["#nav",".bottom-nav"]){assert.equal(doc.querySelector(root+' [data-view="tickets"]').hidden,true);assert.equal(doc.querySelector(root+' [data-menu-group="management"]').hidden,true);assert.equal(doc.querySelector(root+' [data-menu-group="careercenter"]').hidden,false);assert.equal(doc.querySelector(root+' [data-menu-customize]').hidden,false);}
+for(const root of ["#nav",".bottom-nav"]){assert.equal(doc.querySelector(root+' [data-view="tickets"]').hidden,true);assert.equal(doc.querySelector(root+' [data-menu-group="management"]').hidden,true);assert.equal(doc.querySelector(root+' [data-menu-group="careercenter"]').hidden,false);assert.equal(doc.querySelector((root==="#nav"?".side-bottom":root)+' [data-menu-customize]').hidden,false);}
 assert.equal(doc.getElementById("tp-ticket-subnav").hidden,true);
 for(const b of doc.querySelectorAll('[data-view="inventory"]'))assert.equal(b.hidden,true);
 assert.equal(allowedMenu("admin",true),true,"Personal visibility cannot revoke authorization");
@@ -117,8 +117,8 @@ setCheck('[data-menu-visibility="tickets"]',true);setCheck('[data-menu-child="ad
 await doc.getElementById("tp-menu-form").onsubmit({preventDefault(){}});
 assert.deepEqual(new Set(saved.hidden_items),new Set(["inventory","settings"]));
 applyMenu(doc,saved,true,"dashboard");assert.equal(management.hidden,false);assert.equal(managementPanel.querySelector('[data-view="admin"]').hidden,false);assert.equal(managementPanel.querySelector('[data-view="settings"]').hidden,true);
-applyMenu(doc,{hidden_items:Object.keys(normalizeMenu().menu_order).map(k=>normalizeMenu().menu_order[k])},true,"dashboard");
-for(const root of ["#nav",".bottom-nav"]){assert.equal(doc.querySelectorAll(root+" > button[data-view]:not([hidden]),"+root+" > button[data-menu-group]:not([hidden])").length,0);assert.equal(doc.querySelector(root+" > [data-menu-customize]").hidden,false);}
+applyMenu(doc,{hidden_items:normalizeMenu().menu_order},true,"dashboard");
+for(const root of ["#nav",".bottom-nav"]){assert.equal(doc.querySelectorAll(root+" > button[data-view]:not([hidden]),"+root+" > button[data-menu-group]:not([hidden])").length,0);assert.equal(doc.querySelector((root==="#nav"?".side-bottom":root)+" > [data-menu-customize]").hidden,false);}
 adminEditor.open(saved);doc.getElementById("tp-menu-reset").click();await doc.getElementById("tp-menu-form").onsubmit({preventDefault(){}});assert.deepEqual(saved.hidden_items,[]);
 applyMenu(doc,saved,true,"dashboard");assert.equal(visibleMenu(saved,true).length,13);
 applyMenu(doc,savedHidden,false,"dashboard");assert.equal(doc.querySelector('#nav [data-view="tickets"]').hidden,false);assert.equal(doc.querySelector('#nav [data-menu-group="management"]').hidden,true);
