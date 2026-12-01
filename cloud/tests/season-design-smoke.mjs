@@ -38,3 +38,49 @@ assert.throws(()=>encodeSeasonImage({width:10000,height:10000},"logo",fake),/Bil
 assert.throws(()=>encodeSeasonImage({width:10,height:10},"logo",{...fake,toDataURL:()=>"data:image/png;base64,AAAA"}),/WebP-Export/);
 assert.throws(()=>encodeSeasonImage({width:1200,height:800},"logo",{...fake,toDataURL:()=>"data:image/webp;base64,"+"A".repeat(280000)}),/reduzierter Auflösung/);
 console.log("Season image import: progressively reduced resolution, aspect ratio, format and size guard passed");
+
+
+import {colorKeys,resolvePalette,applyPalette,parsePalette,paletteJSON,presets,contrast} from "../public/season-palette.js";
+import {renderThemePreview} from "../public/season-preview.js";
+assert.equal(colorKeys.length,21);
+const winter=resolvePalette(presets.winter),light=resolvePalette(presets.light);
+assert.equal(Object.keys(winter).length,21);
+assert.deepEqual(parsePalette(paletteJSON(winter)),winter);
+assert.throws(()=>parsePalette('{"text":"url(evil)"}'));
+assert.throws(()=>parsePalette('{"unknown":"#123456"}'));
+assert.ok(contrast(light.text,light.surface)>=4.5);
+applySeasonDesign(doc,{name:"Winter",palette:winter,assets:{}},"dashboard");
+for(const k of colorKeys)assert.equal(doc.documentElement.style.getPropertyValue("--season-"+k),winter[k]);
+assert.equal(doc.documentElement.style.getPropertyValue("--season-ui-accent"),winter.accent);
+applySeasonDesign(doc,null,"dashboard");assert.equal(doc.documentElement.style.getPropertyValue("--season-ui-accent"),"");
+assert.equal(doc.documentElement.style.getPropertyValue("--vc-gradient"),"");
+adminDoc.querySelector("[data-season-new]").click();
+const editorForm=adminDoc.getElementById("tp-season-form");
+assert.equal(editorForm.querySelectorAll("[data-season-color]").length,21);
+editorForm.querySelector("[data-season-preset=winter]").click();
+adminDoc.querySelector("[data-season-preview=tickets]").click();
+let stage=adminDoc.querySelector(".tp-theme-stage");
+assert.equal(stage.querySelectorAll(".tp-ticket-card").length,3);
+assert.equal(stage.style.getPropertyValue("--season-accent"),winter.accent);
+adminDoc.querySelector("[data-season-device=mobile]").click();
+assert.ok(adminDoc.querySelector(".tp-theme-mobile"));
+const hexInput=adminDoc.querySelector("[data-season-hex=accent]");hexInput.value="#123456";
+hexInput.dispatchEvent(new adminDoc.defaultView.Event("input",{bubbles:true}));
+assert.equal(adminDoc.querySelector("[data-season-color=accent]").value,"#123456");
+assert.equal(adminDoc.querySelector(".tp-theme-stage").style.getPropertyValue("--season-accent"),"#123456");
+assert.equal(adminDoc.documentElement.style.getPropertyValue("--season-accent"),"");
+for(const view of ["dashboard","tickets","tasks","career","inventory","settings","login"]){
+ adminDoc.querySelector('[data-season-preview="'+view+'"]').click();assert.ok(adminDoc.querySelector(".tp-theme-main"));
+}
+adminDoc.querySelector("[data-season-export]").click();
+assert.equal(parsePalette(adminDoc.querySelector("[data-season-json]").value).accent,"#123456");
+adminDoc.querySelector("[data-season-json]").value=paletteJSON(light);
+adminDoc.querySelector("[data-season-import]").click();
+assert.equal(adminDoc.querySelector("[data-season-color=background]").value,light.background);
+const finalForm=adminDoc.getElementById("tp-season-form");finalForm.elements.name.value="Palette CI";
+finalForm.dispatchEvent(new adminDoc.defaultView.Event("submit",{bubbles:true,cancelable:true}));
+await new Promise(r=>setTimeout(r,0));assert.equal(saved.name,"Palette CI");assert.deepEqual(saved.palette,light);
+for(const file of ["styles.css","vice-city-theme.css","game-progression.css","tickets.css","admin.css"]){
+ const css=readFileSync(new URL("../public/"+file,import.meta.url),"utf8");assert.match(css,/var\(--season-ui-/);
+}
+console.log("Season palette: 21 roles, seven previews, scoped variables, mobile, presets, HEX and safe JSON import/export passed");
