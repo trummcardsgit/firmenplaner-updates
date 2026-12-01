@@ -67,5 +67,10 @@ form=document.querySelector("#tp-ticket-local-form");assert.ok(form.querySelecto
 form.querySelector("[contenteditable=true]").innerHTML='<div data-rich-row class="tp-rich-line"><span class="tp-rich-body"><u>Note</u></span></div><div data-rich-row class="tp-rich-check"><input type="checkbox"><span class="tp-rich-body">Todo</span></div>';
 form.dispatchEvent(new ui.window.Event("submit",{bubbles:true,cancelable:true}));
 await new Promise(r=>setTimeout(r,0));
-assert.equal(calls[1].fn,"tp_ticket_comment");assert.match(document.querySelector('[data-ticket-id="1"] .tp-ticket-event:last-child').innerHTML,/<u>Note<\/u>/);
+assert.equal(calls[1].fn,"tp_ticket_comment");
+const savedComment=document.querySelector('[data-ticket-id="1"] .tp-ticket-comment .tp-ticket-comment-message');
+assert.ok(savedComment,"Saved comment is rendered directly on the ticket");
+assert.match(savedComment.innerHTML,/<u>Note<\/u>/);
+assert.equal(savedComment.closest("details"),null,"Comment must not be inside collapsible history");
+assert.equal(savedComment.querySelector('input[type="checkbox"]').checked,false);
 console.log("Ticket cards: edit visibility, actual edit dialog, expected version, comment submit and rendered result passed");
