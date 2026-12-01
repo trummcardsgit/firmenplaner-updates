@@ -44,4 +44,13 @@ controller.reset();assert.equal(doc.querySelector("[data-member-avatar=v]").data
 const css=readFileSync(new URL("../public/tickets.css",import.meta.url),"utf8");
 assert.match(css,/\[data-frame-art="true"\]\{\s*position:relative;overflow:visible/);
 assert.match(css,/\[data-frame-art="true"\]::after\{[^}]*background:var\(--bp-frame-art,none\)[^}]*pointer-events:none/s);
-console.log("Animated avatar frames: exact WebP, desktop/mobile/preview, colleagues, late DOM, repaint, default, switch, remove and reset passed");
+assert.doesNotMatch(css,/\[data-member-frame="\d+"\]\s*[,\{]/,"Legacy level-based outline must not exist");
+assert.match(css,/:is\(\.tp-profile-picture,\.tp-member-avatar\)\{[^}]*border:0!important;outline:0!important;box-shadow:none!important/);
+assert.match(css,/\[data-frame-art="true"\]\{\s*background:transparent!important/);
+assert.doesNotMatch(css,/\[data-frame-art="true"\]:not\(:focus-visible\)/);
+const baseCss=readFileSync(new URL("../public/styles.css",import.meta.url),"utf8");
+assert.match(baseCss,/\.tp-profile-picture\{[^}]*border:0;[^}]*box-shadow:none/);
+assert.match(baseCss,/\.tp-member-avatar\{[^}]*border:0;/);
+const viewerCss=readFileSync(new URL("../public/profile-card-viewer.css",import.meta.url),"utf8");
+assert.match(viewerCss,/\.tp-card-full-art \.tp-card-large-avatar\{[^}]*box-shadow:none/);
+console.log("Animated avatar frames: exact WebP, all avatar surfaces, switch/remove, no legacy outline, border or shadow passed");

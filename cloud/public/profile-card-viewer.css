@@ -18,7 +18,7 @@
 .tp-card-full-art .tp-calling-text{width:auto;flex:1;min-width:0;gap:7px}
 .tp-card-full-art .tp-calling-text strong{font-size:clamp(1rem,3vw,2.15rem);color:#fff!important;text-shadow:0 2px 6px #000}
 .tp-card-full-art .tp-calling-title{font-size:clamp(.85rem,2vw,1.35rem);color:#ffe0a6!important;text-shadow:0 2px 6px #000}
-.tp-card-full-art .tp-card-large-avatar{width:clamp(54px,11vw,122px);height:clamp(54px,11vw,122px);min-width:clamp(54px,11vw,122px);font-size:clamp(1rem,4vw,2.6rem);overflow:visible;position:relative;flex-shrink:0;box-shadow:0 4px 15px #0007}
+.tp-card-full-art .tp-card-large-avatar{width:clamp(54px,11vw,122px);height:clamp(54px,11vw,122px);min-width:clamp(54px,11vw,122px);font-size:clamp(1rem,4vw,2.6rem);overflow:visible;position:relative;flex-shrink:0;box-shadow:none}
 .tp-card-full-art .tp-card-large-avatar img{border-radius:50%;object-fit:cover}
 .tp-card-level,.tp-card-inline-trophy{font-size:clamp(.7rem,1.55vw,1rem);color:#fff!important;font-weight:650;text-shadow:0 1px 5px #000;display:flex;align-items:center;gap:6px;overflow-wrap:anywhere}
 .tp-card-trophy-art{width:27px;height:27px;object-fit:contain;vertical-align:middle;flex-shrink:0}

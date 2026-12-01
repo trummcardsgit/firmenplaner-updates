@@ -85,10 +85,10 @@
 /* Colleague cosmetics: use the displayed person's equipment, not the viewer's. */
 .tp-member-identity{display:inline-flex;align-items:baseline;gap:.3em;flex-wrap:wrap;min-width:0}
 .tp-member-title{font-size:.85em;font-weight:700;color:var(--season-ui-accent,#f6b9e9);overflow-wrap:anywhere}
-[data-member-frame="5"]{outline:2px solid var(--season-ui-accent,#ff9ad6)!important;outline-offset:2px;box-shadow:0 0 7px var(--season-ui-accent,#ff69c8)!important}
-[data-member-frame="10"]{outline:2px solid var(--season-ui-accent,#8ce9d9)!important;outline-offset:2px;box-shadow:0 0 7px var(--season-ui-secondary,#6de3cc)!important}
-[data-member-frame="20"]{outline:2px solid var(--season-ui-secondary,#a4dcff)!important;outline-offset:2px;box-shadow:0 0 7px var(--season-ui-secondary,#8fceff)!important}
-[data-member-frame="30"]{outline:2px solid var(--season-ui-accent,#ffd684)!important;outline-offset:2px;box-shadow:0 0 9px var(--season-ui-accent,#ffc365)!important}
+
+
+
+
 .tp-colleague-cards{margin:12px 0;background:var(--season-ui-surface,#21182f);border:1px solid var(--season-ui-border,#795787);border-radius:12px;color:var(--season-ui-text,#f5dbfa)}
 .tp-colleague-card-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;margin-top:12px}
 .tp-colleague-card-row{display:flex;align-items:center;gap:12px;min-width:0}
@@ -117,10 +117,10 @@
 .tp-inventory-empty{padding:16px 10px;color:var(--season-ui-text,#cbb8dc)}
 @media(max-width:480px){.tp-inventory-filter label{width:100%}.tp-inventory-filter select{max-width:none;min-width:0;width:100%}.tp-inventory-filter small{width:100%}}
 
-/* Four permanent categories; frames use the same colors in every member view. */
-[data-member-frame="17"],[data-card-frame="17"]{outline:2px solid var(--season-ui-accent,#c18bff)!important;outline-offset:2px;box-shadow:0 0 9px var(--season-ui-secondary,#a56bff)!important}
-[data-member-frame="26"],[data-card-frame="26"]{outline:2px solid var(--season-ui-secondary,#64d9fa)!important;outline-offset:2px;box-shadow:0 0 9px var(--season-ui-secondary,#26a1e8)!important}
-[data-member-frame="27"],[data-card-frame="27"]{outline:2px solid var(--season-ui-accent,#ffd684)!important;outline-offset:2px;box-shadow:0 0 9px var(--season-ui-accent,#ffc365)!important}
+/* Four permanent categories; calling-card borders are separate from avatar art. */
+[data-card-frame="17"]{outline:2px solid var(--season-ui-accent,#c18bff)!important;outline-offset:2px;box-shadow:0 0 9px var(--season-ui-secondary,#a56bff)!important}
+[data-card-frame="26"]{outline:2px solid var(--season-ui-secondary,#64d9fa)!important;outline-offset:2px;box-shadow:0 0 9px var(--season-ui-secondary,#26a1e8)!important}
+[data-card-frame="27"]{outline:2px solid var(--season-ui-accent,#ffd684)!important;outline-offset:2px;box-shadow:0 0 9px var(--season-ui-accent,#ffc365)!important}
 
 /* Global scheduled season skin: identity and work flows are unchanged. */
 .tp-season-original-hidden{display:none!important}
@@ -149,7 +149,7 @@ html.tp-season-active{--vc-pink:var(--season-accent,var(--season-ui-accent,#ff6b
 .tp-season-actions{display:flex;gap:8px;flex-wrap:wrap}
 @media(max-width:480px){.tp-season-assets,.tp-season-colors{grid-template-columns:repeat(2,minmax(0,1fr))}.vice-city-theme .tp-season-nav-icon{width:34px;height:34px}}
 
-.tp-bps-reward{display:grid;gap:8px}.tp-bps-reward img{height:100px;max-width:100%;object-fit:contain}.tp-bps-reward label,.tp-bps-mission label{display:grid;gap:4px}.tp-bps-mission{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));padding:10px;border-bottom:1px solid var(--season-ui-accent-a47,#8c659977)}#tp-bps-form fieldset{border:0;padding:0;min-width:0}#tp-bps-form details{margin:12px 0}#tp-bps-admin [data-bps-level]{width:72px}[data-member-frame="31"]{outline:2px solid var(--season-ui-secondary,#b4eaff)!important;outline-offset:2px;box-shadow:0 0 9px var(--season-ui-secondary,#78d8ff)!important;position:relative}
+.tp-bps-reward{display:grid;gap:8px}.tp-bps-reward img{height:100px;max-width:100%;object-fit:contain}.tp-bps-reward label,.tp-bps-mission label{display:grid;gap:4px}.tp-bps-mission{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));padding:10px;border-bottom:1px solid var(--season-ui-accent-a47,#8c659977)}#tp-bps-form fieldset{border:0;padding:0;min-width:0}#tp-bps-form details{margin:12px 0}#tp-bps-admin [data-bps-level]{width:72px}
 
 /* Keep the company prominent in every ticket category and season. */
 .tp-ticket-card .tp-ticket-identity{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;min-width:0;flex:1 1 160px}
@@ -196,8 +196,18 @@ html.tp-season-active{--vc-pink:var(--season-accent,var(--season-ui-accent,#ff6b
 :is(.tp-profile-picture,.tp-member-avatar)[data-frame-art="true"]{
  position:relative;overflow:visible;isolation:isolate;
 }
-:is(.tp-profile-picture,.tp-member-avatar)[data-frame-art="true"]:not(:focus-visible){
- outline:none!important;border-color:transparent;box-shadow:none!important;
+/* No stock avatar ring, even if a theme or keyboard focus adds a border.
+   The equipped artwork is the sole decorative frame. */
+:is(.tp-profile-picture,.tp-member-avatar){
+ position:relative;border:0!important;outline:0!important;box-shadow:none!important;
+}
+:is(.tp-profile-picture,.tp-member-avatar)[data-frame-art="true"]{
+ background:transparent!important;
+}
+/* Accessible keyboard indicator, separate from the artwork, never a circular ring. */
+button.tp-profile-picture:focus-visible::before{
+ content:"";position:absolute;inset:-5px;z-index:3;pointer-events:none;
+ border:1px dashed var(--season-ui-text,#fff);border-radius:3px;
 }
 :is(.tp-profile-picture,.tp-member-avatar)[data-frame-art="true"]::after{
  content:"";position:absolute;inset:-15%;z-index:2;
