@@ -19,7 +19,7 @@ export function applySeasonDesign(doc,design,view){
   if(!el.dataset.seasonDefault)el.dataset.seasonDefault=el.getAttribute("src");
   const src=a.logo||el.dataset.seasonDefault;if(el.getAttribute("src")!==src)el.src=src;
  }
- for(const b of doc.querySelectorAll("#nav button[data-view],.bottom-nav button[data-view]")){
+ for(const b of doc.querySelectorAll("#nav button[data-view],.bottom-nav button[data-view],#tp-mobile-menu-groups button[data-view]")){
   let icon=b.querySelector(".tp-season-nav-icon"),original=b.firstElementChild;const src=a[b.dataset.view];
   if(src){if(!icon){icon=doc.createElement("img");icon.className="tp-season-nav-icon";icon.alt="";icon.setAttribute("aria-hidden","true");original?.classList.add("tp-season-original-hidden");b.prepend(icon);}if(icon.getAttribute("src")!==src)icon.src=src;}
   else{icon?.remove();b.querySelector(".tp-season-original-hidden")?.classList.remove("tp-season-original-hidden");}

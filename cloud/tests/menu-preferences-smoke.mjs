@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {JSDOM} from "jsdom";
-import {normalizeMenu,moveMenu,visibleMenu,applyMenu,createMenuEditor,normalizeTicketOrder,allowedMenu,memberMenu} from "../public/menu-preferences.js";
+import {normalizeMenu,moveMenu,visibleMenu,applyMenu,createMenuEditor,normalizeTicketOrder,allowedMenu,memberMenu,topMenu,bindMenuGroups,resetMenuGroups} from "../public/menu-preferences.js";
 const p=normalizeMenu({menu_order:["tickets","tasks","tickets","unknown"],hidden_items:["settings","admin","bad"]});
 assert.equal(p.menu_order.length,13);assert.equal(p.menu_order[0],"tickets");assert.deepEqual(p.hidden_items,["settings","admin"]);
 assert.equal(moveMenu(p,"tasks",-1,false).menu_order[0],"tasks");assert.equal(visibleMenu(p,true).includes("settings"),true);assert.deepEqual(visibleMenu({},false),memberMenu);assert.equal(visibleMenu({},true).length,13);assert.equal(visibleMenu({},false).includes("admin"),false);
@@ -17,10 +17,10 @@ const dialog=doc.getElementById("tp-menu-dialog");dialog.showModal=()=>dialog.se
 let saved=null,uid="u",persisted=null;
 const db={from(t){assert.equal(t,"tp_menu_preferences");return {upsert(v){assert.equal(v.owner_id,uid);persisted=v;return this;},select(){return this;},async single(){return {data:persisted}}}}};
 const editor=createMenuEditor({document:doc,db,userId:()=>uid,isAdmin:()=>false,onSaved:p=>saved=p,onError:e=>{throw e}});
-editor.open({});assert.equal(doc.querySelectorAll("#tp-menu-rows .tp-menu-row").length,9);
-assert.equal(doc.querySelector('[data-menu-key="settings"]'),null);assert.equal(doc.querySelector('[data-menu-key="tasks"] input').disabled,true);
-doc.querySelector('[data-menu-key="tasks"] button').onclick();doc.querySelector('[data-menu-key="tasks"] button').onclick();doc.querySelector('[data-menu-key="tasks"] button').onclick();await doc.getElementById("tp-menu-form").onsubmit({preventDefault(){}});
-assert.deepEqual(saved.hidden_items,[]);assert.ok(saved.menu_order.indexOf("tasks")<saved.menu_order.indexOf("tickets"));
+editor.open({});assert.equal(doc.querySelectorAll("#tp-menu-rows .tp-menu-row").length,7);
+assert.equal(doc.querySelector('[data-menu-key="settings"]'),null);assert.equal(doc.querySelector('[data-menu-key="space"] input').disabled,true);
+doc.querySelector('[data-menu-key="space"] button').onclick();doc.querySelector('[data-menu-key="space"] button').onclick();doc.querySelector('[data-menu-key="space"] button').onclick();await doc.getElementById("tp-menu-form").onsubmit({preventDefault(){}});
+assert.deepEqual(saved.hidden_items,[]);assert.ok(saved.menu_order.indexOf("tasks")<saved.menu_order.indexOf("tickets"));assert.equal(saved.menu_order.indexOf("notes"),saved.menu_order.indexOf("tasks")+1);
 editor.open(saved);doc.getElementById("tp-menu-reset").onclick();await doc.getElementById("tp-menu-form").onsubmit({preventDefault(){}});assert.deepEqual(saved,normalizeMenu());
 editor.reset();assert.equal(dialog.open,false);
 console.log("Menu preferences: ordering, visibility, ticket submenu, restore, role filtering and persisted editor passed");
@@ -42,9 +42,9 @@ console.log("Ticket order: validation, user persistence, arrows, ticket-only res
 
 for(const root of ["#nav",".bottom-nav"]){
  applyMenu(doc,{hidden_items:Object.keys(p.menu_order)},false,"dashboard");
- assert.deepEqual([...doc.querySelectorAll(root+" > button[data-view]:not([hidden])")].map(x=>x.dataset.view),memberMenu);
+ assert.deepEqual([...doc.querySelectorAll(root+" > button[data-view]:not([hidden]),"+root+" > button[data-menu-group]:not([hidden])")].map(x=>x.dataset.view||x.dataset.menuGroup),topMenu({},false));
  applyMenu(doc,{hidden_items:["admin","statistics","documents","settings"]},true,"dashboard");
- assert.equal(doc.querySelectorAll(root+" > button[data-view]:not([hidden])").length,13);
+ assert.equal(doc.querySelectorAll(root+" > button[data-view]:not([hidden]),"+root+" > button[data-menu-group]:not([hidden])").length,11);
 }
 for(const key of ["statistics","documents","settings","admin","unknown"])assert.equal(allowedMenu(key,false),false);
 const app=readFileSync(new URL("../public/app.js",import.meta.url),"utf8");
@@ -52,3 +52,20 @@ assert.match(app,/view!=="account"&&!allowedMenu\(view,state.isAdmin\)/);
 assert.match(app,/state.view!=="account"&&!allowedMenu\(state.view,state.isAdmin\)/);
 assert.match(app,/settings\(state.view==="account"\)/);
 assert.equal(doc.querySelectorAll("[data-open-account]").length,2);
+
+bindMenuGroups(doc);
+applyMenu(doc,{},false,"dashboard");
+const space=doc.querySelector('#nav [data-menu-group="space"]'),career=doc.querySelector('#nav [data-menu-group="careercenter"]'),sp=doc.getElementById("tp-space-desktop"),cp=doc.getElementById("tp-careercenter-desktop");
+assert.equal(sp.hidden,true);space.click();assert.equal(sp.hidden,false);assert.equal(space.getAttribute("aria-expanded"),"true");
+applyMenu(doc,{},false,"dashboard");assert.equal(sp.hidden,false,"background refresh must preserve expanded group");
+career.click();assert.equal(cp.hidden,false);assert.equal(sp.hidden,true);
+applyMenu(doc,{},false,"tasks");assert.equal(sp.hidden,false);assert.equal(cp.hidden,true);assert.equal(space.classList.contains("active"),true);assert.equal(sp.querySelector('[data-view="tasks"]').getAttribute("aria-pressed"),"true");
+space.click();assert.equal(sp.hidden,true);applyMenu(doc,{},false,"tasks");assert.equal(sp.hidden,true,"manual collapse must survive refresh");
+applyMenu(doc,{},false,"notes");assert.equal(sp.hidden,false);
+const mobile=doc.querySelector('.bottom-nav [data-menu-group="careercenter"]'),mp=doc.getElementById("tp-careercenter-mobile");mobile.click();assert.equal(mp.hidden,false);
+mp.querySelector('[data-view="inventory"]').click();assert.equal(mp.hidden,true);
+mobile.click();doc.body.click();assert.equal(mp.hidden,true);
+mobile.click();resetMenuGroups(doc);assert.equal(mp.hidden,true);assert.equal(sp.hidden,true);
+assert.deepEqual(topMenu({},false),["tickets","dashboard","space","solutions","projects","companies","careercenter"]);
+assert.equal(topMenu({},true).length,11);
+console.log("Grouped navigation: role-aware top-level order, persistent expansion, mobile selection and account reset passed");
