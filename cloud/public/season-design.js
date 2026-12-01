@@ -12,7 +12,8 @@ export function applySeasonDesign(doc,design,view){
  const d=cleanDesign(design),a=d?.assets||{},p=d?.palette||{},root=doc.documentElement;
  root.classList.toggle("tp-season-active",!!d);
  applyPalette(root,d?p:null);
- for(const k of ["background","battlepass"]){if(a[k])root.style.setProperty("--season-art-"+k,'url("'+a[k]+'")');else root.style.removeProperty("--season-art-"+k);}
+ // Expose the same validated inventory menu asset to all current/future Battle Pass buttons.
+ for(const k of ["background","battlepass","inventory"]){if(a[k])root.style.setProperty("--season-art-"+k,'url("'+a[k]+'")');else root.style.removeProperty("--season-art-"+k);}
  root.classList.toggle("tp-season-background",!!a.background);root.classList.toggle("tp-season-battlepass",!!a.battlepass);
  for(const el of doc.querySelectorAll("img.brand,img.auth-logo")){
   if(!el.dataset.seasonDefault)el.dataset.seasonDefault=el.getAttribute("src");
