@@ -56,12 +56,11 @@ begin
  return coalesce((select jsonb_agg(jsonb_build_object('id',id,'name',name,'starts',starts,'ends',ends,'published',published,'revision',revision) order by starts desc,id desc) from tp_private.season_designs),'[]'::jsonb);
  end if;
  if p_action='background_cleanup' then
- -- Only abandoned uploads older than a day are swept. Storage API performs the real removal.
  return coalesce((select jsonb_agg(name) from (
-  select o.name from storage.objects o where o.bucket_id='tp-season-backgrounds'
-   and o.created_at<now()-interval '1 day'
-   and not exists(select 1 from tp_private.season_designs s where s.assets->>'background'='storage:'||o.name or s.assets->>'battlepass'='storage:'||o.name)
-  order by o.created_at limit 100) q),'[]'::jsonb);
+ select o.name from storage.objects o where o.bucket_id='tp-season-backgrounds'
+ and o.created_at<now()-interval '1 day'
+ and not exists(select 1 from tp_private.season_designs s where s.assets->>'background'='storage:'||o.name or s.assets->>'battlepass'='storage:'||o.name)
+ order by o.created_at limit 100) q),'[]'::jsonb);
  end if;
  if p_action='get' then
  select * into r from tp_private.season_designs where id=p_id;
@@ -84,53 +83,14 @@ begin
  for k,v in select key,value from jsonb_each_text(a) loop
  if k not in ('logo','appIcon','background','battlepass','space','careercenter','dashboard','career','tickets','statistics','inventory','tasks','notes','solutions','projects','documents','companies','admin','settings') or v is null then raise exception 'Ungültige Grafik';end if;
  if k in ('background','battlepass') and v like 'storage:%' then
-  if v !~ ('^storage:'||k||'/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}[.]webp
- raw:=decode(split_part(v,',',2),'base64');
- if octet_length(raw)<24 or substring(raw from 1 for 4)<>convert_to('RIFF','UTF8') or substring(raw from 9 for 4)<>convert_to('WEBP','UTF8') then raise exception 'Ungültiges WebP-Bild';end if;
- end loop;
- if p_id is null then
- if (select count(*) from tp_private.season_designs)>=24 then raise exception 'Maximal 24 gespeicherte Designs';end if;
- insert into tp_private.season_designs(name,starts,ends,published,palette,assets) values(n,s,e,pub,p,a) returning * into r;
- else
- update tp_private.season_designs set name=n,starts=s,ends=e,published=pub,palette=p,assets=a,revision=revision+1,updated_at=now() where id=p_id and revision=p_revision returning * into r;
- if not found then raise exception 'Design wurde geändert. Bitte neu laden.';end if;
- end if;
- return to_jsonb(r);
-end $function$
-) then raise exception 'Ungültiger Hintergrund-Dateipfad';end if;
+  if v !~ ('^storage:'||k||'/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}[.]webp$') then raise exception 'Ungültiger Hintergrund-Dateipfad';end if;
   if not exists(select 1 from storage.objects o where o.bucket_id='tp-season-backgrounds'
    and o.name=substring(v from 9) and o.metadata->>'mimetype'='image/webp'
-   and case when o.metadata->>'size' ~ '^[0-9]{1,10}
- raw:=decode(split_part(v,',',2),'base64');
- if octet_length(raw)<24 or substring(raw from 1 for 4)<>convert_to('RIFF','UTF8') or substring(raw from 9 for 4)<>convert_to('WEBP','UTF8') then raise exception 'Ungültiges WebP-Bild';end if;
- end loop;
- if p_id is null then
- if (select count(*) from tp_private.season_designs)>=24 then raise exception 'Maximal 24 gespeicherte Designs';end if;
- insert into tp_private.season_designs(name,starts,ends,published,palette,assets) values(n,s,e,pub,p,a) returning * into r;
- else
- update tp_private.season_designs set name=n,starts=s,ends=e,published=pub,palette=p,assets=a,revision=revision+1,updated_at=now() where id=p_id and revision=p_revision returning * into r;
- if not found then raise exception 'Design wurde geändert. Bitte neu laden.';end if;
- end if;
- return to_jsonb(r);
-end $function$
- then (o.metadata->>'size')::bigint between 24 and 5000000 else false end)
+   and case when o.metadata->>'size' ~ '^[0-9]{1,10}$' then (o.metadata->>'size')::bigint between 24 and 5000000 else false end)
    then raise exception 'Hintergrunddatei fehlt oder überschreitet das Limit von 5 MB';end if;
   continue;
  end if;
- if length(v)>260000 or v !~ '^data:image/webp;base64,[A-Za-z0-9+/]+={0,2}
- raw:=decode(split_part(v,',',2),'base64');
- if octet_length(raw)<24 or substring(raw from 1 for 4)<>convert_to('RIFF','UTF8') or substring(raw from 9 for 4)<>convert_to('WEBP','UTF8') then raise exception 'Ungültiges WebP-Bild';end if;
- end loop;
- if p_id is null then
- if (select count(*) from tp_private.season_designs)>=24 then raise exception 'Maximal 24 gespeicherte Designs';end if;
- insert into tp_private.season_designs(name,starts,ends,published,palette,assets) values(n,s,e,pub,p,a) returning * into r;
- else
- update tp_private.season_designs set name=n,starts=s,ends=e,published=pub,palette=p,assets=a,revision=revision+1,updated_at=now() where id=p_id and revision=p_revision returning * into r;
- if not found then raise exception 'Design wurde geändert. Bitte neu laden.';end if;
- end if;
- return to_jsonb(r);
-end $function$
- then raise exception 'Ungültige Grafik';end if;
+ if length(v)>260000 or v !~ '^data:image/webp;base64,[A-Za-z0-9+/]+={0,2}$' then raise exception 'Ungültige Grafik';end if;
  raw:=decode(split_part(v,',',2),'base64');
  if octet_length(raw)<24 or substring(raw from 1 for 4)<>convert_to('RIFF','UTF8') or substring(raw from 9 for 4)<>convert_to('WEBP','UTF8') then raise exception 'Ungültiges WebP-Bild';end if;
  end loop;
