@@ -5,7 +5,7 @@ CREATE OR REPLACE FUNCTION public.tp_admin_bp_seasons(p_action text, p_id intege
  SECURITY DEFINER
  SET search_path TO ''
 AS $function$
-declare s tp_private.bp_seasons%rowtype; d date:=(now() at time zone 'Europe/Vienna')::date; start_date date; end_date date; levels integer; rate integer; daily integer; weekly integer; nm text; r jsonb; img text; raw bytea; link_id bigint; link_revision bigint; selected_level integer; u uuid:=auth.uid(); stamp timestamptz:=now(); other_id integer; duration_days integer; new_start date; new_end date; excluded tstzmultirange; structure_locked boolean:=false; old_rewards jsonb; old_missions jsonb;
+declare s tp_private.bp_seasons%rowtype; d date:=(now() at time zone 'Europe/Vienna')::date; start_date date; end_date date; levels integer; rate integer; daily integer; weekly integer; nm text; r jsonb; img text; raw bytea; link_id bigint; link_revision bigint; selected_level integer; u uuid:=auth.uid(); stamp timestamptz:=now(); other_id integer; duration_days integer; new_start date; new_end date; pause_excluded tstzmultirange; structure_locked boolean:=false; old_rewards jsonb; old_missions jsonb;
 begin
  if u is null or not tp_private.enterprise_admin() then raise exception 'Access denied';end if;
  if p_action='list' then return coalesce((select jsonb_agg(to_jsonb(x) order by x.id desc) from tp_private.bp_seasons x),'[]'::jsonb);end if;
@@ -27,19 +27,19 @@ begin
  if s.published and s.enabled and s.starts<=d and d<s.ends then return to_jsonb(s);end if;
  duration_days:=least(62,greatest(7,s.ends-s.starts));
  new_start:=s.starts;new_end:=s.ends;
- excluded:=s.pause_ranges*tstzmultirange(tstzrange(null,stamp,'[)'));
+ pause_excluded:=s.pause_ranges*tstzmultirange(tstzrange(null,stamp,'[)'));
  if not s.published or s.starts>d then
  new_start:=d;new_end:=d+duration_days;
- excluded:=excluded+tstzmultirange(tstzrange(d::timestamp at time zone 'Europe/Vienna',stamp,'[)'));
+ pause_excluded:=pause_excluded+tstzmultirange(tstzrange(d::timestamp at time zone 'Europe/Vienna',stamp,'[)'));
  elsif s.ends<=d then
  new_end:=d+duration_days;
- excluded:=excluded+tstzmultirange(tstzrange(s.ends::timestamp at time zone 'Europe/Vienna',stamp,'[)'));
+ pause_excluded:=pause_excluded+tstzmultirange(tstzrange(s.ends::timestamp at time zone 'Europe/Vienna',stamp,'[)'));
  end if;
  -- Pause competing scheduled passes rather than changing/deleting their content.
  for other_id in select id from tp_private.bp_seasons where id<>s.id and published and enabled and starts<new_end and ends>new_start order by id for update loop
  update tp_private.bp_seasons set enabled=false,pause_ranges=pause_ranges+tstzmultirange(tstzrange(stamp,null,'[)')),revision=revision+1 where id=other_id;
  end loop;
- update tp_private.bp_seasons set published=true,enabled=true,starts=new_start,ends=new_end,pause_ranges=excluded,revision=revision+1 where id=s.id returning * into s;
+ update tp_private.bp_seasons set published=true,enabled=true,starts=new_start,ends=new_end,pause_ranges=pause_excluded,revision=revision+1 where id=s.id returning * into s;
  return to_jsonb(s);
  end if;
  if p_action='test_unlock' or p_action='test_reset' then
@@ -87,6 +87,7 @@ begin
  end if;
  if p_id is not null and s.published and s.enabled and exists(select 1 from tp_private.bp_seasons x where x.id<>s.id and x.published and x.enabled and x.starts<end_date and x.ends>start_date) then raise exception 'Zeitraum überschneidet sich mit veröffentlichter Season';end if;
  if (select count(distinct (v->>'level')::integer) from jsonb_array_elements(p_payload->'rewards') as x(v))<>levels then raise exception 'Stufen fehlen oder sind doppelt';end if;
+ if (select count(distinct (v->>'period_kind',v->>'code')) from jsonb_array_elements(p_payload->'missions') as x(v))<>jsonb_array_length(p_payload->'missions') then raise exception 'Doppelte Aufgaben';end if;
  if p_id is null then
  if (select count(*) from tp_private.bp_seasons)>=24 then raise exception 'Maximal 24 Seasons';end if;
  insert into tp_private.bp_seasons(id,name,starts,ends,published,level_count,xp_per_level,daily_bonus,weekly_bonus) select coalesce(max(id),0)+1,nm,start_date,end_date,false,levels,rate,daily,weekly from tp_private.bp_seasons returning * into s;
