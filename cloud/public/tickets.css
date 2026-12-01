@@ -149,7 +149,7 @@ html.tp-season-active{--vc-pink:var(--season-accent,var(--season-ui-accent,#ff6b
 .tp-season-actions{display:flex;gap:8px;flex-wrap:wrap}
 @media(max-width:480px){.tp-season-assets,.tp-season-colors{grid-template-columns:repeat(2,minmax(0,1fr))}.vice-city-theme .tp-season-nav-icon{width:34px;height:34px}}
 
-.tp-bps-reward{display:grid;gap:8px}.tp-bps-reward img{height:100px;max-width:100%;object-fit:contain}.tp-bps-reward label,.tp-bps-mission label{display:grid;gap:4px}.tp-bps-mission{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));padding:10px;border-bottom:1px solid var(--season-ui-accent-a47,#8c659977)}#tp-bps-form fieldset{border:0;padding:0;min-width:0}#tp-bps-form details{margin:12px 0}#tp-bps-admin [data-bps-level]{width:72px}[data-member-frame="31"]{outline:2px solid var(--season-ui-secondary,#b4eaff)!important;outline-offset:2px;box-shadow:0 0 9px var(--season-ui-secondary,#78d8ff)!important;position:relative}[data-member-frame="31"]:after{content:"";position:absolute;inset:-4px;background:var(--bp-frame-art,none) center/100% 100% no-repeat;pointer-events:none}
+.tp-bps-reward{display:grid;gap:8px}.tp-bps-reward img{height:100px;max-width:100%;object-fit:contain}.tp-bps-reward label,.tp-bps-mission label{display:grid;gap:4px}.tp-bps-mission{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));padding:10px;border-bottom:1px solid var(--season-ui-accent-a47,#8c659977)}#tp-bps-form fieldset{border:0;padding:0;min-width:0}#tp-bps-form details{margin:12px 0}#tp-bps-admin [data-bps-level]{width:72px}[data-member-frame="31"]{outline:2px solid var(--season-ui-secondary,#b4eaff)!important;outline-offset:2px;box-shadow:0 0 9px var(--season-ui-secondary,#78d8ff)!important;position:relative}
 
 /* Keep the company prominent in every ticket category and season. */
 .tp-ticket-card .tp-ticket-identity{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;min-width:0;flex:1 1 160px}
@@ -189,3 +189,25 @@ html.tp-season-active{--vc-pink:var(--season-accent,var(--season-ui-accent,#ff6b
 /* Vice City Master uses the same animated image in preview, inventory and player cards. */
 .tp-vice-master-preview{display:block;width:100%;height:auto!important;min-height:44px;aspect-ratio:4/1;border-radius:6px;background-color:var(--season-ui-surface,#100e20);background-image:var(--bp-card-art-30,url("./icons/calling-card-30.svg"));background-position:center;background-repeat:no-repeat;background-size:cover}
 .tp-bp-active-art.tp-vice-master-preview{display:inline-block;width:96px;max-width:96px;min-height:24px;flex-shrink:0;margin-right:6px}
+
+/* Equipped avatar frames: preserve the original image, including native WebP animation.
+   The overlay belongs to the avatar, not its children, so photo loads, initials,
+   rerenders and image failures never remove it. Only the centre is masked. */
+:is(.tp-profile-picture,.tp-member-avatar)[data-frame-art="true"]{
+ position:relative;overflow:visible;isolation:isolate;
+}
+:is(.tp-profile-picture,.tp-member-avatar)[data-frame-art="true"]:not(:focus-visible){
+ outline:none!important;border-color:transparent;box-shadow:none!important;
+}
+:is(.tp-profile-picture,.tp-member-avatar)[data-frame-art="true"]::after{
+ content:"";position:absolute;inset:-15%;z-index:2;
+ background:var(--bp-frame-art,none) center/contain no-repeat;
+ -webkit-mask-image:radial-gradient(circle closest-side,transparent 59%,#000 64%);
+ mask-image:radial-gradient(circle closest-side,transparent 59%,#000 64%);
+ pointer-events:none;
+}
+:is(.tp-profile-picture,.tp-member-avatar)[data-frame-art="true"] img{border-radius:50%}
+.tp-member-label:has(>[data-frame-art="true"]){gap:9px}
+.tp-profile-calling-card:has([data-frame-art="true"]){padding:9px 10px!important;column-gap:9px}
+.tp-colleague-card-row:has(>[data-frame-art="true"]){column-gap:12px}
+#tp-avatar-dialog .tp-avatar-preview[data-frame-art="true"]{margin:24px auto}

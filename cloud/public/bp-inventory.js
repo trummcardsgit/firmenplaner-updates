@@ -32,7 +32,21 @@ export function callingCardMarkup(name="Mein Profil",active={}){
  return '<div class="tp-calling-card tp-premium-card'+(isWinterCallingCard(src,banner)?' tp-winter-card':'')+'" data-card-art="'+callingCardArt(banner?.season_id>1?0:banner?.level)+'"'+(src?' style="--card-art:url(&quot;'+esc(src)+'&quot;)"':'')+' data-card-frame="'+profileFrameLevel(active)+'"><div class="tp-calling-text"><strong>'+esc(name||"Mein Profil")+'</strong>'+(title?'<span class="tp-calling-title">['+esc(title.name)+']</span>':'')+'</div>'+'</div>';
 }
 export function profileFrameLevel(active){return (active?.frame?.season_id>1||customArt(active?.frame))?31:[5,10,17,20,26,27].includes(active?.frame?.level)?active.frame.level:0;}
-export function applyFrameArt(node,active){const src=customArt(active?.frame);if(src)node.style.setProperty('--bp-frame-art','url("'+src+'")');else node.style.removeProperty('--bp-frame-art');}
+// One frame renderer for own profile, member labels, large card and Studio preview.
+export function applyFrameArt(node,active){
+ const level=profileFrameLevel(active),reward=active?.frame;
+ if(level)node.dataset.memberFrame=String(level);else delete node.dataset.memberFrame;
+ const source=level?artSource(reward):null;
+ if(source){
+  node.dataset.frameArt="true";
+  const css='url("'+source+'")';
+  // Keep the original animated WebP and do not restart it on unrelated renders.
+  if(node.style.getPropertyValue("--bp-frame-art")!==css)node.style.setProperty("--bp-frame-art",css);
+ }else{
+  delete node.dataset.frameArt;
+  node.style.removeProperty("--bp-frame-art");
+ }
+}
 export function applyEquipment(doc,rows){
  const active=equippedRewards(rows),body=doc.body;
  const frame=profileFrameLevel(active);
