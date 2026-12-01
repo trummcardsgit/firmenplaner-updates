@@ -566,3 +566,15 @@ dialog.tp-project-delete-dialog::backdrop{background:#080e1ed6}
 #tp-menu-ticket-rows{display:grid;gap:8px;margin-block:12px}.tp-menu-ticket-row{grid-template-columns:minmax(0,1fr) auto}#tp-menu-main-section[hidden]{display:none!important}
 
 .tp-account-mobile-actions{display:flex;justify-content:flex-end;gap:8px;margin-bottom:6px}.tp-account-mobile-actions button{font-size:12px;padding:6px 10px}
+
+/* Search-first company selection. Native select retains its value and form validation. */
+.tp-company-native{display:none!important}
+.tp-company-search{display:block;position:relative;min-width:0;width:100%;text-align:left}
+.toolbar>.tp-company-search,.tp-ticket-filters>.tp-company-search{flex:1 1 200px;min-width:150px;max-width:100%}
+.tp-company-search-input{width:100%;min-width:0}
+.tp-company-search-results{display:block;max-height:min(260px,35vh);overflow-y:auto;overscroll-behavior:contain;margin-top:5px;border:1px solid var(--vc-pink,#b38cf4);border-radius:10px;background:var(--season-surface,#282540);padding:4px}
+.tp-company-search-results[hidden],.tp-company-search-feedback[hidden]{display:none!important}
+.tp-company-result{display:block;cursor:pointer;padding:11px 12px;border-radius:7px;overflow-wrap:anywhere;line-height:1.35;color:inherit}
+.tp-company-result:hover,.tp-company-active{background:var(--season-accent,#9c69d6);color:#171324}
+.tp-company-search-feedback{display:block;font-size:.8rem;margin-top:5px;opacity:.85}
+@media(max-width:680px){.tp-company-result{min-height:44px}.tp-company-search-input{font-size:16px}}
