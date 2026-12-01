@@ -26,15 +26,18 @@
  pointer-events:none;user-select:none;filter:none!important;mask:none!important;
 }
 [data-frame-opaque="true"]>.tp-avatar-frame-art{z-index:0}
+/* Desktop sidebar: preserve the original premium calling card's 65px
+   minimum height and 8px padding. A 46px artwork area fits inside it,
+   keeping the actual portrait at ~32px without expanding the whole card. */
 .tp-profile-calling-card:has([data-profile-picture][data-frame-art="true"]){
- grid-template-columns:minmax(0,1fr) 72px!important;
- min-height:88px;padding:8px 8px!important;column-gap:8px;
+ grid-template-columns:minmax(0,1fr) 46px!important;
+ min-height:65px;padding:8px!important;column-gap:6px;min-width:0;
 }
 .tp-profile-calling-card [data-profile-picture][data-frame-art="true"]{
- width:72px!important;height:72px!important;min-width:72px!important;
+ width:46px!important;height:46px!important;min-width:46px!important;
 }
 .tp-profile-mobile .tp-profile-calling-card:has([data-profile-picture][data-frame-art="true"]){
- grid-template-columns:minmax(0,1fr) 76px!important;min-height:92px;
+ grid-template-columns:minmax(0,1fr) 76px!important;min-height:92px;column-gap:8px;
 }
 .tp-profile-mobile .tp-profile-calling-card [data-profile-picture][data-frame-art="true"]{
  width:76px!important;height:76px!important;min-width:76px!important;
