@@ -22,3 +22,6 @@ const ticketStyle=readFileSync(new URL("../public/tickets.css",import.meta.url),
 assert.ok(ticketSource.includes(`class="tp-ticket-company">'+esc(company(t.company_id))`));
 assert.match(ticketStyle,/\.tp-ticket-card \.tp-ticket-company\{font-size:1\.25rem;font-weight:750;color:#7de8e0;/);
 assert.match(ticketStyle,/@media\(max-width:480px\)\{\.tp-ticket-card \.tp-ticket-company\{font-size:1\.125rem\}/);
+
+assert.ok(!ticketSource.includes("<summary>Benachrichtigungen ("), "Ticket list should not show the notification panel");
+assert.ok(ticketSource.includes("tp_ticket_notifications"), "Notification data access remains intact");
