@@ -1,6 +1,6 @@
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 export const views={dashboard:"Übersicht",career:"Karriere",tickets:"Tickets",statistics:"Statistikcenter",inventory:"Inventar",tasks:"Aufgaben",notes:"Notizen",solutions:"Lösungen",projects:"Projekte",documents:"Word-Dokumente",companies:"Firmen",admin:"Benutzerverwaltung",settings:"Einstellungen"};
-export const assetLabels={logo:"RHTFLOW-Logo (Login und Seitenleiste)",appIcon:"App-Icon (PWA, Browser, Taskleiste)",background:"Oberflächen-Hintergrund",battlepass:"Battle-Pass-Hintergrund",space:"My Space – Menü-Icon",...views};
+export const assetLabels={logo:"RHTFLOW-Logo (Login und Seitenleiste)",appIcon:"App-Icon (PWA, Browser, Taskleiste)",background:"Oberflächen-Hintergrund",battlepass:"Battle-Pass-Hintergrund",space:"My Space – Menü-Icon",careercenter:"Karrierecenter – Menü-Icon",...views};
 const colorLabels={accent:"Akzentfarbe",secondary:"Zweite Akzentfarbe",background:"Hintergrund",surface:"Flächen"};
 const defaults={accent:"#ff6bb6",secondary:"#b38cf4",background:"#13142e",surface:"#282540"};
 const isImage=v=>typeof v==="string"&&v.length<=260000&&/^data:image\/webp;base64,[A-Za-z0-9+/]+={0,2}$/.test(v);
@@ -19,7 +19,7 @@ export function applySeasonDesign(doc,design,view){
   if(!el.dataset.seasonDefault)el.dataset.seasonDefault=el.getAttribute("src");
   const src=a.logo||el.dataset.seasonDefault;if(el.getAttribute("src")!==src)el.src=src;
  }
- for(const b of doc.querySelectorAll("#nav button[data-view],.bottom-nav button[data-view],#tp-mobile-menu-groups button[data-view],#nav button[data-menu-group=\"space\"],.bottom-nav button[data-menu-group=\"space\"]")){
+ for(const b of doc.querySelectorAll("#nav button[data-view],.bottom-nav button[data-view],#tp-mobile-menu-groups button[data-view],#nav button[data-menu-group=\"space\"],.bottom-nav button[data-menu-group=\"space\"],#nav button[data-menu-group=\"careercenter\"],.bottom-nav button[data-menu-group=\"careercenter\"]")){
   let icon=b.querySelector(".tp-season-nav-icon"),original=b.firstElementChild;const src=a[b.dataset.view||b.dataset.menuGroup];
   if(src){if(!icon){icon=doc.createElement("img");icon.className="tp-season-nav-icon";icon.alt="";icon.setAttribute("aria-hidden","true");original?.classList.add("tp-season-original-hidden");b.prepend(icon);}if(icon.getAttribute("src")!==src)icon.src=src;}
   else{icon?.remove();b.querySelector(".tp-season-original-hidden")?.classList.remove("tp-season-original-hidden");}
@@ -29,8 +29,8 @@ export function applySeasonDesign(doc,design,view){
  const favicon=doc.querySelector('link[rel="icon"]');if(favicon){if(!favicon.dataset.seasonDefault)favicon.dataset.seasonDefault=favicon.getAttribute("href");favicon.href=a.appIcon||favicon.dataset.seasonDefault;}
 }
 async function decodeImage(src){const img=new Image();img.src=src;await img.decode();return img;}
-// Leave headroom for base64 and the full 18-image design package.
-const importTarget=220000;
+// Leave headroom for base64 and the full 19-image design package.
+const importTarget=200000;
 export function encodeSeasonImage(img,key,canvas,target=importTarget){
  const limit=key==="logo"?1000:["background","battlepass"].includes(key)?1200:512;
  const width=img.naturalWidth||img.width,height=img.naturalHeight||img.height;
@@ -81,7 +81,7 @@ export function createSeasonAdmin({document,db,userId,isAdmin,notice,fail,onChan
  function reset(){epoch++;rows=[];draft=null;busy=false;}
  const page=()=>'<section id="tp-season-admin">'+seasonAdminMarkup(rows,draft,busy)+'</section>';
  const current=(u,e)=>u===userId()&&e===epoch&&isAdmin();
- function preview(){const el=document.getElementById("tp-season-preview");if(!el||!draft)return;const p={...defaults,...draft.palette};el.style.background=p.background;el.style.borderColor=p.accent;el.innerHTML='<div style="background:'+p.surface+';padding:12px;border-radius:8px">'+(draft.assets.logo?'<img alt="Logo" src="'+draft.assets.logo+'">':'<b>RHTFLOW</b>')+'<h3>'+esc(draft.name||"Neue Season")+'</h3><div class="tp-season-preview-nav">'+Object.entries({space:"My Space",...views}).map(([k,n])=>'<span>'+(draft.assets[k]?'<img src="'+draft.assets[k]+'" alt="">':'')+esc(n)+'</span>').join("")+'</div><span style="display:inline-block;background:'+p.accent+';color:#111;padding:8px;border-radius:6px">Beispiel-Schaltfläche</span></div>';}
+ function preview(){const el=document.getElementById("tp-season-preview");if(!el||!draft)return;const p={...defaults,...draft.palette};el.style.background=p.background;el.style.borderColor=p.accent;el.innerHTML='<div style="background:'+p.surface+';padding:12px;border-radius:8px">'+(draft.assets.logo?'<img alt="Logo" src="'+draft.assets.logo+'">':'<b>RHTFLOW</b>')+'<h3>'+esc(draft.name||"Neue Season")+'</h3><div class="tp-season-preview-nav">'+Object.entries({space:"My Space",careercenter:"Karrierecenter",...views}).map(([k,n])=>'<span>'+(draft.assets[k]?'<img src="'+draft.assets[k]+'" alt="">':'')+esc(n)+'</span>').join("")+'</div><span style="display:inline-block;background:'+p.accent+';color:#111;padding:8px;border-radius:6px">Beispiel-Schaltfläche</span></div>';}
  function fields(){const form=document.getElementById("tp-season-form");if(!form||!draft)return;for(const k of ["name","starts","ends"])draft[k]=form.elements[k].value;draft.published=form.elements.published.checked;for(const x of form.querySelectorAll("[data-season-color]"))draft.palette[x.dataset.seasonColor]=x.value;}
  function draw(){const el=root();if(!el||!isAdmin())return;el.innerHTML=seasonAdminMarkup(rows,draft,busy);el.querySelectorAll("button,input").forEach(x=>x.disabled=busy);preview();
  el.onclick=async ev=>{const b=ev.target.closest("button");if(!b||busy||!isAdmin())return;
