@@ -25,13 +25,14 @@ export function inventoryMarkup(rows,ready=true,name="Mein Profil",category="aut
 export async function readInventory(db){const {data,error}=await db.rpc("tp_bp_inventory");if(error)throw error;return items(data);}
 export async function equipReward(db,season,level,equip){const {data,error}=await db.rpc("tp_bp_equip",{p_season:season,p_level:level,p_equip:equip});if(error)throw error;return items(data);}
 const artLevels=new Set([3,11,21,30]);
+const customArt=r=>r&&(r.season_id>1||r.art)?artSource(r):null;
 export function callingCardArt(level){return artLevels.has(Number(level))?Number(level):0;}
 export function callingCardMarkup(name="Mein Profil",active={}){
- const banner=active.banner,title=active.title;const src=banner?.season_id!==1?artSource(banner):null;
+ const banner=active.banner,title=active.title;const src=customArt(banner);
  return '<div class="tp-calling-card tp-premium-card'+(isWinterCallingCard(src,banner)?' tp-winter-card':'')+'" data-card-art="'+callingCardArt(banner?.season_id>1?0:banner?.level)+'"'+(src?' style="--card-art:url(&quot;'+esc(src)+'&quot;)"':'')+' data-card-frame="'+profileFrameLevel(active)+'"><div class="tp-calling-text"><strong>'+esc(name||"Mein Profil")+'</strong>'+(title?'<span class="tp-calling-title">['+esc(title.name)+']</span>':'')+'</div>'+'</div>';
 }
-export function profileFrameLevel(active){return active?.frame?.season_id>1?31:[5,10,17,20,26,27].includes(active?.frame?.level)?active.frame.level:0;}
-export function applyFrameArt(node,active){const src=active?.frame?.season_id>1?artSource(active.frame):null;if(src)node.style.setProperty('--bp-frame-art','url("'+src+'")');else node.style.removeProperty('--bp-frame-art');}
+export function profileFrameLevel(active){return (active?.frame?.season_id>1||customArt(active?.frame))?31:[5,10,17,20,26,27].includes(active?.frame?.level)?active.frame.level:0;}
+export function applyFrameArt(node,active){const src=customArt(active?.frame);if(src)node.style.setProperty('--bp-frame-art','url("'+src+'")');else node.style.removeProperty('--bp-frame-art');}
 export function applyEquipment(doc,rows){
  const active=equippedRewards(rows),body=doc.body;
  const frame=profileFrameLevel(active);
@@ -44,7 +45,7 @@ export function applyEquipment(doc,rows){
   info.querySelectorAll(".tp-calling-title,.tp-calling-emblem,.tp-equipped-showcase").forEach(n=>n.remove());
   const banner=active.banner,title=active.title;
   el.classList.add("tp-profile-calling-card","tp-premium-card");
-  el.dataset.cardArt=String(callingCardArt(banner?.season_id>1?0:banner?.level));const src=banner?.season_id>1?artSource(banner):null;if(src)el.style.setProperty("--card-art",'url("'+src+'")');else el.style.removeProperty("--card-art");el.classList.toggle("tp-winter-card",isWinterCallingCard(src,banner));
+  el.dataset.cardArt=String(callingCardArt(banner?.season_id>1?0:banner?.level));const src=customArt(banner);if(src)el.style.setProperty("--card-art",'url("'+src+'")');else el.style.removeProperty("--card-art");el.classList.toggle("tp-winter-card",isWinterCallingCard(src,banner));
   el.dataset.cardFrame=String(frame);
   if(title){const line=doc.createElement("span");line.className="tp-calling-title";line.textContent="["+title.name+"]";name.after(line);}
   if(active.showcase){const medal=doc.createElement("span");medal.className="tp-equipped-showcase";const src=artSource(active.showcase);if(src){const image=doc.createElement("img");image.className="tp-bp-showcase-art";image.src=src;image.alt="";medal.append(image);}medal.append(doc.createTextNode(active.showcase.name));info.append(medal);}
