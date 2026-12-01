@@ -182,3 +182,6 @@ html.tp-season-active{--vc-pink:var(--season-accent,#ff6bb6);--vc-rose:var(--sea
 }
 
 @media(min-width:681px){.sidebar{overflow-y:auto;scrollbar-width:thin;overscroll-behavior-y:contain}}
+
+/* Recurring tickets */
+[data-recurring-cycle][hidden],[data-recurring-staff][hidden]{display:none!important}.tp-recurring-badge{display:inline-block;color:var(--season-accent,#d5b5f5);font-size:.85rem;margin:0 0 8px;padding:4px 8px;border:1px solid currentColor;border-radius:8px}
