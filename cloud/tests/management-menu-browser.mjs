@@ -11,8 +11,8 @@ const prefix=release?"rht-v"+release.version.replaceAll(".","")+"-":"";
 const html=readFileSync(resolve(root,"index.html"),"utf8");
 const doc=new JSDOM(html).window.document;
 const css=[...doc.querySelectorAll('link[rel="stylesheet"]')].map(e=>'<link rel="stylesheet" href="'+e.getAttribute("href")+'">').join("");
-const fixture='<html><head><meta name="viewport" content="width=device-width,initial-scale=1">'+css+'</head><body class="vice-city-theme"><div id="app" class="app-shell"><aside class="sidebar">'+doc.getElementById("nav").outerHTML+'</aside><main><h1>RHTFLOW</h1></main>'+doc.querySelector(".bottom-nav").outerHTML+doc.getElementById("tp-mobile-menu-groups").outerHTML+'</div><script type="module" src="/fixture.js"></script></body></html>';
-const js='import {applyMenu,bindMenuGroups,allowedMenu} from "/'+prefix+'menu-preferences.js";let admin=false,view="dashboard";window.setRole=value=>{admin=value;if(!allowedMenu(view,admin))view="dashboard";applyMenu(document,{},admin,view)};bindMenuGroups(document);for(const b of document.querySelectorAll("[data-view]"))b.addEventListener("click",()=>{if(allowedMenu(b.dataset.view,admin)){view=b.dataset.view;applyMenu(document,{},admin,view)}});window.setRole(false);window.ready=true;';
+const fixture='<html><head><meta name="viewport" content="width=device-width,initial-scale=1">'+css+'</head><body class="vice-city-theme"><div id="app" class="app-shell"><aside class="sidebar">'+doc.getElementById("nav").outerHTML+'</aside><main><h1>RHTFLOW</h1></main>'+doc.querySelector(".bottom-nav").outerHTML+doc.getElementById("tp-mobile-menu-groups").outerHTML+'</div>'+doc.getElementById("tp-menu-dialog").outerHTML+'<script type="module" src="/fixture.js"></script></body></html>';
+const js='import {applyMenu,bindMenuGroups,allowedMenu,createMenuEditor,normalizeMenu} from "/'+prefix+'menu-preferences.js";let admin=false,view="dashboard",prefs=normalizeMenu(),persisted=null;const db={from(){return{upsert(v){persisted=structuredClone(v);return this},select(){return this},async single(){return{data:persisted}}}}};const editor=createMenuEditor({document,db,userId:()=>"ci",isAdmin:()=>admin,onSaved:p=>{prefs=p;applyMenu(document,prefs,admin,view);window.saved=structuredClone(p)},onError:e=>{throw e}});window.setRole=value=>{admin=value;if(!allowedMenu(view,admin))view="dashboard";applyMenu(document,prefs,admin,view)};bindMenuGroups(document);for(const b of document.querySelectorAll("[data-view]"))b.addEventListener("click",()=>{if(allowedMenu(b.dataset.view,admin)){view=b.dataset.view;applyMenu(document,prefs,admin,view)}});for(const b of document.querySelectorAll("[data-menu-customize]"))b.addEventListener("click",()=>editor.open(prefs));window.setRole(false);window.ready=true;';
 const types={".js":"text/javascript",".css":"text/css",".svg":"image/svg+xml",".webp":"image/webp",".png":"image/png",".avif":"image/avif",".woff2":"font/woff2"};
 const server=createServer((req,res)=>{
  const url=new URL(req.url,"http://localhost");
@@ -45,7 +45,33 @@ try{
   await page.evaluate(()=>window.setRole(false));
   assert.equal(await group.isVisible(),false);assert.equal(await panel.isVisible(),false);
   assert.equal(await page.locator('[data-group-panel="management"] button:not([hidden])').count(),0);
+  const root=mobile?".bottom-nav":"#nav",customize=page.locator(root+" > [data-menu-customize]"),dialog=page.locator("#tp-menu-dialog");
+  await page.evaluate(()=>window.setRole(true));
+  await customize.click();assert.ok(await dialog.isVisible());
+  await page.locator('[data-menu-visibility="tickets"]').uncheck();
+  await page.locator('[data-menu-child="inventory"]').uncheck();
+  assert.equal(await page.locator('[data-menu-visibility="careercenter"]').evaluate(n=>n.indeterminate),true);
+  await page.locator('[data-menu-visibility="management"]').uncheck();
+  await page.locator("#tp-menu-save").click();
+  await dialog.waitFor({state:"hidden"});
+  assert.equal(await page.locator(root+' > [data-view="tickets"]').isVisible(),false);
+  assert.equal(await group.isVisible(),false);
+  assert.equal(await page.locator(root+' > [data-menu-group="careercenter"]').isVisible(),true);
+  assert.deepEqual(new Set(await page.evaluate(()=>window.saved.hidden_items)),new Set(["tickets","inventory","settings","admin"]));
+  await customize.click();
+  assert.equal(await page.locator('[data-menu-visibility="tickets"]').isChecked(),false);
+  await page.locator('[data-menu-visibility="tickets"]').check();
+  await page.locator('[data-menu-child="admin"]').check();
+  await page.locator("#tp-menu-save").click();await dialog.waitFor({state:"hidden"});
+  assert.ok(await page.locator(root+' > [data-view="tickets"]').isVisible());assert.ok(await group.isVisible());
+  await customize.click();
+  await page.locator("#tp-menu-reset").click();await page.locator("#tp-menu-save").click();await dialog.waitFor({state:"hidden"});
+  assert.deepEqual(await page.evaluate(()=>window.saved.hidden_items),[]);
+  await page.evaluate(()=>window.setRole(false));
+  await customize.click();assert.equal(await page.locator('[data-menu-visibility="tickets"]').isDisabled(),true);
+  assert.equal(await page.locator('[data-menu-visibility="management"]').count(),0);
+  await page.locator("#tp-menu-cancel").click();
   await page.close();
  }
- console.log("Chromium desktop/mobile: Verwaltung expansion, existing page selection and role revocation passed");
+ console.log("Chromium desktop/mobile: Verwaltung expansion, page selection, role revocation, actual admin menu visibility controls, mock save, restore and role filtering passed");
 }finally{if(browser)await browser.close();await new Promise(r=>server.close(r));}
