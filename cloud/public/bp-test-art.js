@@ -1,3 +1,4 @@
+import {viceMasterMotionSource} from "./bp-master-motion.js";
 // TEST only. Never call these RPCs against the production project.
 const levels=["0","3","11","21","30"];
 const names={master:"Vice City Master",ocean:"Ocean Drive",tropical:"Tropical Hotline",midnight:"Midnight Boulevard"};
@@ -13,7 +14,7 @@ export function validateCards(cards){
 }
 export function parseArtPack(text){if(typeof text!=="string"||text.length>1200000)throw Error("Grafikpaket zu groß.");const p=JSON.parse(text);if(p?.version!==1||p?.season!=="Vice City")throw Error("Falsches Grafikpaket.");return validateCards(p.cards);}
 export function normalizeTestArt(data){const cards=data?.cards;return {cards:cards&&Object.keys(cards).length?validateCards(cards):{},can_install:data?.can_install===true,test_unlocked:data?.test_unlocked===true};}
-export function applyPremiumArt(doc,data){const cards=data?.cards||{},root=doc.documentElement;for(const level of levels){const key="--bp-card-art-"+level;const value=cards[level];if(value&&/^data:image\/webp;base64,[A-Za-z0-9+/]+={0,2}$/.test(value))root.style.setProperty(key,'url("'+value+'")');else root.style.removeProperty(key);}}
+export function applyPremiumArt(doc,data){const cards=data?.cards||{},root=doc.documentElement;for(const level of levels){const key="--bp-card-art-"+level;const value=cards[level];if(value&&/^data:image\/webp;base64,[A-Za-z0-9+/]+={0,2}$/.test(value))root.style.setProperty(key,'url("'+(level==="30"?viceMasterMotionSource(value):value)+'")');else root.style.removeProperty(key);}}
 export function testToolsMarkup(data,isAdmin=false,staging=true){
  if(isAdmin!==true||!data?.can_install)return "";
  const ready=Object.keys(data.cards||{}).length===5;
