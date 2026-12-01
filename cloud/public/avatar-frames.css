@@ -1,0 +1,56 @@
+/* Original equipped frame artwork is the only decoration.
+   Loaded after all theme and dialog styles. No generated circular outlines. */
+:is(.tp-profile-picture,.tp-member-avatar){
+ position:relative;border:0!important;outline:none!important;box-shadow:none!important;padding:0!important;
+}
+:is(.tp-profile-picture,.tp-member-avatar)[data-frame-art="true"]{
+ display:inline-grid;place-items:center;position:relative;isolation:isolate;
+ border-radius:0;overflow:visible!important;background:transparent!important;
+}
+/* Render the original image as-is behind the centred photo. No CSS ring, mask,
+   clipping, filter, re-encoding or animation reset. Works for opaque artwork too. */
+:is(.tp-profile-picture,.tp-member-avatar)[data-frame-art="true"]::after{
+ content:"";position:absolute;inset:0;z-index:-1;
+ background:var(--bp-frame-art,none) center/contain no-repeat;
+ border:0!important;outline:none!important;box-shadow:none!important;
+ pointer-events:none;
+}
+:is(.tp-profile-picture,.tp-member-avatar)[data-frame-art="true"]>img{
+ position:relative;z-index:1;width:64%;height:64%;min-width:0;min-height:0;
+ max-width:64%;max-height:64%;margin:0;object-fit:cover;border-radius:50%;
+ border:0!important;outline:none!important;box-shadow:none!important;
+}
+/* Let the frame take up the full avatar area. Increase the area where it was
+   previously just 31 px, without cropping the artwork or squeezing text. */
+.tp-profile-calling-card:has([data-profile-picture][data-frame-art="true"]){
+ grid-template-columns:minmax(0,1fr) 58px!important;
+ min-height:76px;padding:8px 10px!important;column-gap:9px;
+}
+.tp-profile-calling-card [data-profile-picture][data-frame-art="true"]{
+ width:58px!important;height:58px!important;min-width:58px!important;
+}
+.tp-profile-mobile .tp-profile-calling-card:has([data-profile-picture][data-frame-art="true"]){
+ grid-template-columns:minmax(0,1fr) 64px!important;min-height:80px;
+}
+.tp-profile-mobile .tp-profile-calling-card [data-profile-picture][data-frame-art="true"]{
+ width:64px!important;height:64px!important;min-width:64px!important;
+}
+.tp-member-avatar[data-frame-art="true"]{width:34px;height:34px;flex:0 0 34px}
+.tp-ticket-event .tp-member-avatar[data-frame-art="true"]{width:30px;height:30px;flex-basis:30px}
+.tp-admin-member .tp-member-avatar[data-frame-art="true"],
+.tp-colleague-showcase .tp-member-avatar[data-frame-art="true"]{width:42px;height:42px;flex-basis:42px}
+.tp-colleague-card-row>.tp-member-avatar[data-frame-art="true"]{width:48px;height:48px;min-width:48px;flex:none}
+.tp-member-label:has(>[data-frame-art="true"]){gap:8px}
+.tp-card-full-art .tp-card-large-avatar[data-frame-art="true"]{
+ width:clamp(84px,13vw,146px);height:clamp(84px,13vw,146px);min-width:clamp(84px,13vw,146px);
+}
+#tp-avatar-dialog .tp-avatar-preview[data-frame-art="true"]{width:128px;height:128px;margin:12px auto}
+.tp-studio-avatar[data-frame-art="true"]{width:90px;height:90px;min-width:90px}
+@media(max-width:600px){
+ .tp-card-full-art .tp-card-large-avatar[data-frame-art="true"]{width:84px;height:84px;min-width:84px}
+}
+/* Retain a keyboard-only focus marker, not a circular decorative frame. */
+button.tp-profile-picture:focus-visible::before{
+ content:"";position:absolute;inset:1px;z-index:3;pointer-events:none;
+ border:1px dashed var(--season-ui-text,#fff);border-radius:3px;
+}

@@ -35,6 +35,11 @@ export function profileFrameLevel(active){return (active?.frame?.season_id>1||cu
 // One frame renderer for own profile, member labels, large card and Studio preview.
 export function applyFrameArt(node,active){
  const level=profileFrameLevel(active),reward=active?.frame;
+ // The old level-based outline must not win even if an older theme is cached.
+ node.style.setProperty("border","0","important");
+ node.style.setProperty("outline","none","important");
+ node.style.setProperty("box-shadow","none","important");
+ node.style.setProperty("padding","0","important");
  if(level)node.dataset.memberFrame=String(level);else delete node.dataset.memberFrame;
  const source=level?artSource(reward):null;
  if(source){

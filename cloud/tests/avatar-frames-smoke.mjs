@@ -41,16 +41,12 @@ assert.equal(large.dataset.frameArt,undefined);assert.equal(large.style.getPrope
 controller.own("u",[]);assert.equal(late.querySelector("[data-member-avatar]").dataset.frameArt,undefined);
 applyEquipment(doc,[]);for(const n of ownNodes())assert.equal(n.dataset.frameArt,undefined);
 controller.reset();assert.equal(doc.querySelector("[data-member-avatar=v]").dataset.frameArt,undefined);
-const css=readFileSync(new URL("../public/tickets.css",import.meta.url),"utf8");
-assert.match(css,/\[data-frame-art="true"\]\{\s*position:relative;overflow:visible/);
+const css=readFileSync(new URL("../public/avatar-frames.css",import.meta.url),"utf8");
+const legacyCss=readFileSync(new URL("../public/tickets.css",import.meta.url),"utf8");
+assert.doesNotMatch(legacyCss,/\[data-member-frame="\d+"\]\s*[,\{]/);
 assert.match(css,/\[data-frame-art="true"\]::after\{[^}]*background:var\(--bp-frame-art,none\)[^}]*pointer-events:none/s);
-assert.doesNotMatch(css,/\[data-member-frame="\d+"\]\s*[,\{]/,"Legacy level-based outline must not exist");
-assert.match(css,/:is\(\.tp-profile-picture,\.tp-member-avatar\)\{[^}]*border:0!important;outline:0!important;box-shadow:none!important/);
-assert.match(css,/\[data-frame-art="true"\]\{\s*background:transparent!important/);
-assert.doesNotMatch(css,/\[data-frame-art="true"\]:not\(:focus-visible\)/);
-const baseCss=readFileSync(new URL("../public/styles.css",import.meta.url),"utf8");
-assert.match(baseCss,/\.tp-profile-picture\{[^}]*border:0;[^}]*box-shadow:none/);
-assert.match(baseCss,/\.tp-member-avatar\{[^}]*border:0;/);
-const viewerCss=readFileSync(new URL("../public/profile-card-viewer.css",import.meta.url),"utf8");
-assert.match(viewerCss,/\.tp-card-full-art \.tp-card-large-avatar\{[^}]*box-shadow:none/);
-console.log("Animated avatar frames: exact WebP, all avatar surfaces, switch/remove, no legacy outline, border or shadow passed");
+assert.doesNotMatch(css,/mask-image:radial-gradient/);
+assert.match(css,/width:64%;height:64%/);
+assert.match(css,/width:58px!important;height:58px!important/);
+for(const n of [...ownNodes(),large]){assert.equal(n.style.getPropertyPriority("border"),"important");assert.equal(n.style.getPropertyValue("outline"),"none");assert.equal(n.style.getPropertyValue("box-shadow"),"none");}
+console.log("Animated avatar frames: exact WebP, all surfaces, switch/remove, no legacy ring and separate original art layer passed");
