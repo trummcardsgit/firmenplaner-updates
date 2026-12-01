@@ -44,7 +44,10 @@ applyEquipment(doc,[]);for(const n of ownNodes())assert.equal(frameSrc(n),undefi
 controller.reset();assert.equal(frameSrc(doc.querySelector("[data-member-avatar=v]")),undefined);
 const css=readFileSync(new URL("../public/avatar-frames.css",import.meta.url),"utf8");
 assert.match(css,/::after\{content:none!important;display:none!important\}/);
-assert.match(css,/width:46px!important;height:46px!important;min-width:46px!important/);
-assert.match(css,/min-height:65px;padding:8px!important;column-gap:6px/);
+assert.match(css,/width:31px!important;height:31px!important;min-width:31px!important/);
+assert.match(css,/height:65px!important;min-height:65px!important;max-height:65px!important/);
+assert.match(css,/\.sidebar \.tp-profile-calling-card \.tp-calling-title\{display:none!important\}/);
+assert.match(css,/grid-template-columns:minmax\(0,1fr\) 34px!important/);
+assert.match(css,/width:44px!important;height:44px!important/);
 assert.match(css,/width:76px!important;height:76px!important;min-width:76px!important/);
 console.log("Animated avatar frames: independent original image, persistent animation element across photo changes, no legacy frame attribute, all surfaces and logout passed");
