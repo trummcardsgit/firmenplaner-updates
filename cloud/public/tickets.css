@@ -190,3 +190,15 @@ html.tp-season-active{--vc-pink:var(--season-accent,var(--season-ui-accent,#ff6b
 .tp-vice-master-preview{display:block;width:100%;height:auto!important;min-height:44px;aspect-ratio:4/1;border-radius:6px;background-color:var(--season-ui-surface,#100e20);background-image:var(--bp-card-art-30,url("./icons/calling-card-30.svg"));background-position:center;background-repeat:no-repeat;background-size:cover}
 .tp-bp-active-art.tp-vice-master-preview{display:inline-block;width:96px;max-width:96px;min-height:24px;flex-shrink:0;margin-right:6px}
 
+
+/* Always-visible ticket comments, separate from the collapsible activity log. */
+.tp-ticket-comments{display:grid;gap:8px;margin:14px 0;min-width:0}
+.tp-ticket-comments h4{margin:0;color:var(--season-ui-text,#fff);font-size:1rem;font-weight:750}
+.tp-ticket-comment-count{color:var(--season-ui-muted,#cab2d8);font-weight:550;font-size:.85em}
+.tp-ticket-comment-list{list-style:none;padding:0;margin:0;display:grid;gap:8px;min-width:0}
+.tp-ticket-comment{min-width:0;padding:10px 12px;border:1px solid var(--season-ui-border,#604568);border-left:3px solid var(--season-ui-secondary,#7de8e0);border-radius:8px;background:var(--season-ui-raised,#30283d)}
+.tp-ticket-comment-header{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:5px 12px;margin-bottom:7px;min-width:0}
+.tp-ticket-comment-author{display:inline-flex;align-items:center;min-width:0;font-size:.9rem;font-weight:750;color:var(--season-ui-text,#fff);overflow-wrap:anywhere}
+.tp-ticket-comment-time{font-size:.77rem;line-height:1.4;color:var(--season-ui-muted,#cab2d8);font-variant-numeric:tabular-nums}
+.tp-ticket-comment-message{font-size:.94rem;line-height:1.5;color:var(--season-ui-text,#fff);white-space:pre-wrap;overflow-wrap:anywhere;min-width:0;max-height:none;overflow:visible}
+@media(max-width:480px){.tp-ticket-comment{padding:9px 10px}.tp-ticket-comment-header{align-items:flex-start;flex-direction:column;gap:4px}}
