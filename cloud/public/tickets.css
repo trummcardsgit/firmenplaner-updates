@@ -219,10 +219,12 @@ html.tp-season-active{--vc-pink:var(--season-accent,var(--season-ui-accent,#ff6b
  cursor:pointer;
 }
 .tp-bp .tp-bp-inventory-icon{
- display:grid;place-items:center;flex:0 0 30px;width:30px;height:30px;border-radius:8px;
- background:color-mix(in srgb,currentColor 13%,transparent);
+ display:block;flex:0 0 38px;width:38px;height:38px;border-radius:8px;
+ background-color:color-mix(in srgb,currentColor 10%,transparent);
+ /* Same season asset and original fallback as the desktop/mobile Inventar menu. */
+ background-image:var(--season-art-inventory,url("./icons/hd-inventory.avif"));
+ background-position:center;background-repeat:no-repeat;background-size:contain;
 }
-.tp-bp .tp-bp-inventory-icon svg{display:block;width:19px;height:19px}
 .tp-bp .tp-bp-inventory-label{min-width:0;overflow-wrap:anywhere}
 .tp-bp .tp-bp-inventory-arrow{width:17px;height:17px;flex-shrink:0;margin-left:5px}
 @media(hover:hover){

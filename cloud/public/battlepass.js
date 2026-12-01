@@ -13,7 +13,7 @@ export function updateBpCountdown(doc,now=Date.now()){
  for(const el of doc.querySelectorAll("[data-bp-start]"))el.textContent=countdownText(el.dataset.bpStart,now);
 }
 // Both entry points share one accessible, season-coloured action.
-const openInventoryButton='<button type="button" data-open-inventory class="tp-bp-open-inventory"><span class="tp-bp-inventory-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="14" rx="3"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 12h18M10 12v3h4v-3"/></svg></span><span class="tp-bp-inventory-label">Inventar öffnen</span><svg class="tp-bp-inventory-arrow" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></button>';
+const openInventoryButton='<button type="button" data-open-inventory class="tp-bp-open-inventory"><span class="tp-bp-inventory-icon" aria-hidden="true"></span><span class="tp-bp-inventory-label">Inventar öffnen</span><svg class="tp-bp-inventory-arrow" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></button>';
 export function battlePassMarkup(data,ready=true,name="Spieler",expanded=false){
  if(ready&&data?.pending===true&&!data.available){
  const start=typeof data.starts_at==="string"&&Number.isFinite(Date.parse(data.starts_at))?data.starts_at:"";
