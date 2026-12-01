@@ -5,7 +5,7 @@ html.tp-season-active body.vice-city-theme{color:var(--season-text)}
 :is(html.tp-season-active,.tp-theme-stage) :is(.sidebar,.bottom-nav){background:var(--season-navigation)!important;border-color:var(--season-border)!important}
 :is(html.tp-season-active,.tp-theme-stage) :is(.topbar,.tp-game-mini,.tp-game-hero,.tp-bp-compact){background:linear-gradient(125deg,var(--season-raised),var(--season-surface))!important;border-color:var(--season-border)!important}
 :is(html.tp-season-active,.tp-theme-stage) :is(.panel,.item,.metric,.card,.tp-ticket-panel,.tp-bp,.tp-game-panel,.tp-season-assets>div){background:var(--season-surface)!important;border-color:var(--season-border)!important;color:var(--season-text)}
-:is(html.tp-season-active,.tp-theme-stage) :is(input:not([type=color],[type=checkbox],[type=radio]),select,textarea,.tp-rich-surface,.tp-company-search-results){background:var(--season-input)!important;color:var(--season-text)!important;border-color:var(--season-border)!important}
+:is(html.tp-season-active,.tp-theme-stage) :is(input:not([type=color],[type=checkbox],[type=radio],[type=range],[type=file],[type=hidden]),select,textarea,.tp-rich-surface,.tp-company-search-results){background:var(--season-input)!important;color:var(--season-text)!important;border-color:var(--season-border)!important}
 :is(html.tp-season-active,.tp-theme-stage) :is(input,textarea)::placeholder{color:var(--season-muted)!important}
 :is(html.tp-season-active,.tp-theme-stage) :is(.primary,.tp-company-active,.tp-company-result:hover){background:linear-gradient(115deg,var(--season-accent),var(--season-secondary))!important;color:var(--season-buttonText)!important;border-color:var(--season-accent)!important}
 :is(html.tp-season-active,.tp-theme-stage) :is(.nav.active,.nav:hover,.bottom-nav .active,.tp-ticket-tabs button[aria-pressed=true]){background:var(--season-raised)!important;color:var(--season-accent)!important;border-color:var(--season-accent)!important}
@@ -93,3 +93,9 @@ html.tp-season-active body.vice-city-theme{color:var(--season-text)}
 .tp-theme-pass{color:var(--season-success,#79e6ac)}.tp-theme-warn{color:var(--season-warning,#ffce72)}
 @media(max-width:1050px){.tp-theme-layout{grid-template-columns:1fr}.tp-theme-preview-column{position:static}.tp-theme-fields .tp-season-colors{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:520px){.tp-theme-fields .tp-season-colors{grid-template-columns:1fr}.tp-theme-shell{grid-template-columns:1fr}.tp-theme-sidebar.sidebar{display:none}}
+
+/* Document paper is content, not app chrome. Preserve explicit formatting in document/ticket content. */
+html.tp-season-active .tp-word-paper,html.tp-season-active #tp-document-body{background:#fff!important;color:#1f2937}
+.tp-theme-stage .tp-theme-sidebar.sidebar{display:flex;flex-direction:column}
+.tp-theme-mobile .tp-theme-sidebar.sidebar{display:flex;flex-direction:row}
+@media(max-width:520px){.tp-theme-stage:not(.tp-theme-mobile) .tp-theme-sidebar.sidebar{display:none}}

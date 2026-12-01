@@ -89,7 +89,7 @@ export function createSeasonAdmin({document,db,userId,isAdmin,notice,fail,onChan
  if(b.hasAttribute("data-season-preset")&&draft){fields();draft.palette=resolvePalette(presets[b.dataset.seasonPreset]);draw();return;}
  if(b.hasAttribute("data-season-auto")&&draft){fields();draft.palette=resolvePalette(Object.fromEntries(Object.keys(defaults).map(k=>[k,draft.palette[k]])));draw();return;}
  if(b.hasAttribute("data-season-export")&&draft){fields();el.querySelector("[data-season-json]").value=paletteJSON(draft.palette);return;}
- if(b.hasAttribute("data-season-import")&&draft){try{const p=parsePalette(el.querySelector("[data-season-json]").value);fields();draft.palette=resolvePalette({...draft.palette,...p});draw();notice("Farbpaket übernommen. Bitte speichern.");}catch(err){fail(err);}return;}
+ if(b.hasAttribute("data-season-import")&&draft){try{const p=parsePalette(el.querySelector("[data-season-json]").value);fields();draft.palette=resolvePalette(p);draw();notice("Farbpaket übernommen. Bitte speichern.");}catch(err){fail(err);}return;}
  if(b.hasAttribute("data-season-new")){draft={name:"",starts:today(),ends:endMonth(today()),published:false,palette:{...defaults},assets:{}};draw();return;}
  if(b.hasAttribute("data-season-cancel")){draft=null;draw();return;}
  if(b.hasAttribute("data-season-clear")){fields();delete draft.assets[b.dataset.seasonClear];draw();return;}
@@ -100,7 +100,7 @@ export function createSeasonAdmin({document,db,userId,isAdmin,notice,fail,onChan
  };
  el.oninput=ev=>{const x=ev.target;if(!draft||busy||!x.closest("#tp-season-form")||x.matches("[type=file],[data-season-json]"))return;if(x.dataset.seasonHex){const k=x.dataset.seasonHex;if(!isColor(x.value)){x.setAttribute("aria-invalid","true");return;}x.removeAttribute("aria-invalid");el.querySelector('[data-season-color="'+k+'"]').value=x.value;}else if(x.dataset.seasonColor){const y=el.querySelector('[data-season-hex="'+x.dataset.seasonColor+'"]');y.value=x.value;y.removeAttribute("aria-invalid");}fields();preview();};
  el.onchange=async ev=>{const input=ev.target,key=input.dataset.seasonFile;if(!key||!input.files?.[0]||busy||!draft||!isAdmin())return;fields();const u=userId(),e=epoch,target=draft;busy=true;try{const src=await convertSeasonImage(input.files[0],key);if(current(u,e)&&draft===target)draft.assets[key]=src;}catch(err){if(current(u,e))fail(err);}finally{if(current(u,e)){busy=false;draw();}}};
- el.onsubmit=ev=>{if(ev.target.id!=="tp-season-form")return;ev.preventDefault();ev.stopPropagation();fields();save();};
+ el.onsubmit=ev=>{if(ev.target.id!=="tp-season-form")return;ev.preventDefault();ev.stopPropagation();if(ev.target.querySelector("[data-season-hex][aria-invalid=true]")){fail(Error("Bitte alle HEX-Farben korrigieren."));return;}fields();save();};
  }
  async function save(){if(!draft||busy||!isAdmin())return;const u=userId(),e=epoch;busy=true;draw();try{const {id,revision,name,starts,ends,published,assets,palette}=draft;await rpc("save",id??null,revision??null,{name,starts,ends,published,assets,palette});if(!current(u,e))return;draft=null;rows=await rpc("list");if(!current(u,e))return;await onChange();notice("Season gespeichert.");}catch(err){if(current(u,e))fail(err);}finally{if(current(u,e)){busy=false;draw();}}}
  async function open(){if(!isAdmin()||!userId())return;if(busy||draft){draw();return;}const u=userId(),e=epoch;try{const list=await rpc("list");if(current(u,e)&&!draft){rows=Array.isArray(list)?list:[];draw();}}catch(err){if(current(u,e)&&root())root().textContent="Season-Verwaltung nicht verfügbar.";}}
