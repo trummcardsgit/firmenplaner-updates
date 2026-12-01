@@ -189,3 +189,15 @@
 @media(max-width:680px){.vice-city-theme .bottom-nav button .tp-menu-premium-icon{width:34px;height:34px}}
 
 .tp-ticket-achievements>summary{cursor:pointer;list-style:none}.tp-ticket-achievements>summary::-webkit-details-marker{display:none}.tp-ticket-achievements>summary:after{content:"⌄";margin-left:8px}.tp-ticket-achievements:not([open])>summary:after{content:"›"}
+
+/* Winter Royale calling cards: animated SVG backgrounds and full-width admin previews. */
+.tp-winter-art{display:block;width:100%;max-width:560px;height:auto;aspect-ratio:4/1;object-fit:contain;border-radius:9px}
+.tp-calling-card.tp-winter-card,.tp-profile-calling-card.tp-winter-card{position:relative;overflow:hidden;isolation:isolate;border:1px solid #9ac9e0;border-radius:12px;background-color:#101e32;background-image:var(--card-art);background-position:center;background-repeat:no-repeat;background-size:cover;color:#fff}
+.tp-calling-card.tp-winter-card{display:flex;align-items:center;width:100%;min-height:84px;aspect-ratio:4/1;padding:12px 16px}
+.tp-calling-card.tp-winter-card .tp-calling-text{position:relative;max-width:60%;min-width:0;display:grid;gap:4px;text-align:left;text-shadow:0 1px 5px #07111f,0 1px 12px #07111f;overflow-wrap:anywhere}
+.tp-calling-card.tp-winter-card .tp-calling-text strong{font-size:clamp(.85rem,2vw,1.1rem);color:#fff}
+.tp-winter-card .tp-calling-title{font-size:.76rem;color:#d4efff}
+.tp-profile-calling-card.tp-winter-card{padding:10px 8px;min-height:65px;background-position:center}
+.tp-profile-calling-card.tp-winter-card .tp-profile-info{position:relative;max-width:calc(100% - 56px);text-shadow:0 1px 5px #07111f,0 1px 10px #07111f}
+.tp-profile-calling-card.tp-winter-card .tp-profile-info strong,.tp-profile-calling-card.tp-winter-card .tp-profile-info span{color:#fff}
+@media(max-width:680px){.tp-calling-card.tp-winter-card{min-height:72px;padding:8px 10px}.tp-profile-mobile .tp-profile-calling-card.tp-winter-card{padding:8px;min-height:64px}}

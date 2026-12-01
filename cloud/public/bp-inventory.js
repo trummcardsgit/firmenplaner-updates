@@ -1,4 +1,4 @@
-import {rewardArtPath,rewardArtwork,artSource} from "./bp-art.js";
+import {rewardArtPath,rewardArtwork,artSource,isWinterCallingCard} from "./bp-art.js";
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const slots={banner:"Visitenkarte",title:"Titel",showcase:"Trophäe",frame:"Profilbildrahmen"};
 const rarities={common:"Gewöhnlich",rare:"Selten",epic:"Episch",legendary:"Legendär"};
@@ -28,7 +28,7 @@ const artLevels=new Set([3,11,21,30]);
 export function callingCardArt(level){return artLevels.has(Number(level))?Number(level):0;}
 export function callingCardMarkup(name="Mein Profil",active={}){
  const banner=active.banner,title=active.title;const src=banner?.season_id!==1?artSource(banner):null;
- return '<div class="tp-calling-card tp-premium-card" data-card-art="'+callingCardArt(banner?.season_id>1?0:banner?.level)+'"'+(src?' style="--card-art:url(&quot;'+esc(src)+'&quot;)"':'')+' data-card-frame="'+profileFrameLevel(active)+'"><div class="tp-calling-text"><strong>'+esc(name||"Mein Profil")+'</strong>'+(title?'<span class="tp-calling-title">['+esc(title.name)+']</span>':'')+'</div>'+'</div>';
+ return '<div class="tp-calling-card tp-premium-card'+(isWinterCallingCard(src)?' tp-winter-card':'')+'" data-card-art="'+callingCardArt(banner?.season_id>1?0:banner?.level)+'"'+(src?' style="--card-art:url(&quot;'+esc(src)+'&quot;)"':'')+' data-card-frame="'+profileFrameLevel(active)+'"><div class="tp-calling-text"><strong>'+esc(name||"Mein Profil")+'</strong>'+(title?'<span class="tp-calling-title">['+esc(title.name)+']</span>':'')+'</div>'+'</div>';
 }
 export function profileFrameLevel(active){return active?.frame?.season_id>1?31:[5,10,17,20,26,27].includes(active?.frame?.level)?active.frame.level:0;}
 export function applyFrameArt(node,active){const src=active?.frame?.season_id>1?artSource(active.frame):null;if(src)node.style.setProperty('--bp-frame-art','url("'+src+'")');else node.style.removeProperty('--bp-frame-art');}
@@ -44,7 +44,7 @@ export function applyEquipment(doc,rows){
   info.querySelectorAll(".tp-calling-title,.tp-calling-emblem,.tp-equipped-showcase").forEach(n=>n.remove());
   const banner=active.banner,title=active.title;
   el.classList.add("tp-profile-calling-card","tp-premium-card");
-  el.dataset.cardArt=String(callingCardArt(banner?.season_id>1?0:banner?.level));const src=banner?.season_id>1?artSource(banner):null;if(src)el.style.setProperty("--card-art",'url("'+src+'")');else el.style.removeProperty("--card-art");
+  el.dataset.cardArt=String(callingCardArt(banner?.season_id>1?0:banner?.level));const src=banner?.season_id>1?artSource(banner):null;if(src)el.style.setProperty("--card-art",'url("'+src+'")');else el.style.removeProperty("--card-art");el.classList.toggle("tp-winter-card",isWinterCallingCard(src));
   el.dataset.cardFrame=String(frame);
   if(title){const line=doc.createElement("span");line.className="tp-calling-title";line.textContent="["+title.name+"]";name.after(line);}
   if(active.showcase){const medal=doc.createElement("span");medal.className="tp-equipped-showcase";const src=artSource(active.showcase);if(src){const image=doc.createElement("img");image.className="tp-bp-showcase-art";image.src=src;image.alt="";medal.append(image);}medal.append(doc.createTextNode(active.showcase.name));info.append(medal);}
