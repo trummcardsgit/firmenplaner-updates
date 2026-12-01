@@ -25,3 +25,13 @@ assert.match(ticketStyle,/@media\(max-width:480px\)\{\.tp-ticket-card \.tp-ticke
 
 assert.ok(!ticketSource.includes("<summary>Benachrichtigungen ("), "Ticket list should not show the notification panel");
 assert.ok(ticketSource.includes("tp_ticket_notifications"), "Notification data access remains intact");
+
+const recurring=[{id:7,company_id:1,creator_id:"a",assignee_id:"a",status:"accepted",title:"Monatlicher Test",description:"Kontrolle",recurring_series_id:1,recurring_occurrence:"2027-01-01"}];
+assert.deepEqual(filterTickets(recurring,[],"a","my","","accepted").map(t=>t.id),[7]);
+assert.deepEqual(filterTickets(recurring,[],"b","my").map(t=>t.id),[]);
+assert.deepEqual(filterTickets(recurring,[],"a","open").map(t=>t.id),[]);
+assert.match(ticketSource,/name="recurring" value="yes"/);
+assert.match(ticketSource,/tp_create_recurring_ticket/);
+assert.match(ticketSource,/tp_stop_recurring_ticket/);
+assert.match(ticketSource,/staff\.disabled=recurring\.checked/);
+console.log("Recurring ticket form and creator My Tickets filtering passed");
