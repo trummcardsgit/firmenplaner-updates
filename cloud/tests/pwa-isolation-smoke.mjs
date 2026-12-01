@@ -6,7 +6,7 @@ const origin="https://trummcardsgit.github.io";
 for(const [own,other] of [["/firmenplaner-updates/","/rhtflow-test/"],["/rhtflow-test/","/firmenplaner-updates/"]]){
  const listeners={},deleted=[],put=[],match=[],focused=[],opened=[],notified=[],precache=[],network=[];
  const prefix="tp-cache:"+own+":",foreign="tp-cache:"+other+":old";
- const seasonalCache={match:async key=>{const u=typeof key==="string"?key:key.url;return u===origin+own+"manifest.webmanifest"?"season-manifest":u===origin+own+"season-icon-1-2-192.png"?"season-icon":undefined;}};
+ const seasonalCache={match:async key=>{const u=typeof key==="string"?key:key.url;return u===origin+own+"manifest.webmanifest"?new Response(JSON.stringify({id:"./",start_url:"./",scope:"./",name:"RHTFLOW",icons:[{src:"./season-icon-1-2-192.png"}]})):u===origin+own+"season-icon-1-2-192.png"?"season-icon":undefined;}};
  const mockCache={addAll:async requests=>precache.push(...requests),match:async key=>{match.push(key);return "own-cache"},put:async key=>put.push(key)};
  const otherClient={url:origin+other,focus:async()=>focused.push("foreign"),navigate:async()=>focused.push("foreign navigation")};
  const ownClient={url:origin+own,focus:async()=>focused.push("own"),navigate:async url=>focused.push(url)};
@@ -21,7 +21,16 @@ for(const [own,other] of [["/firmenplaner-updates/","/rhtflow-test/"],["/rhtflow
  const beforeReleaseMatch=match.length;const release=await call("fetch",{request:{method:"GET",url:origin+own+"release.json?check=1",mode:"cors"}});assert.equal(release.type,"error");assert.equal(match.length,beforeReleaseMatch);assert.deepEqual(network.at(-1),[origin+own+"release.json?check=1","no-store"]);
  await call("fetch",{request:{method:"GET",url:origin+own,mode:"navigate"}});assert.deepEqual(network.at(-1),[origin+own,"no-store"]);
  assert.equal(await call("fetch",{request:{method:"GET",url:origin+own+"?code=private",mode:"navigate"}}),"own-cache");
- assert.equal(await call("fetch",{request:{method:"GET",url:origin+own+"manifest.webmanifest",mode:"cors"}}),"season-manifest");
+ const manifestResponse=await call("fetch",{request:{method:"GET",url:origin+own+"manifest.webmanifest",mode:"cors"}});
+ const manifest=await manifestResponse.json();
+ if(own==="/rhtflow-test/"){
+  assert.equal(manifest.id,own);assert.equal(manifest.start_url,own);assert.equal(manifest.scope,own);
+  assert.equal(manifest.name,"RHTFLOW TEST");assert.equal(manifest.icons[0].src,"./season-icon-1-2-192.png");
+  assert.notEqual(new URL(manifest.id,origin).href,new URL("./",origin).href);
+  const uncachedManifest=await call("fetch",{request:{method:"GET",url:origin+own+"manifest.webmanifest?check=1",mode:"cors"}});
+  assert.equal((await uncachedManifest.json()).id,own);
+ }else{assert.equal(manifest.id,"./");assert.equal(manifest.start_url,"./");}
+
  assert.equal(await call("fetch",{request:{method:"GET",url:origin+own+"season-icon-1-2-192.png",mode:"cors"}}),"season-icon");
  assert.equal(await call("fetch",{request:{method:"GET",url:origin+other+"manifest.webmanifest",mode:"cors"}}),undefined);
  await call("push",{data:{json:()=>({url:origin+other,tag:"same-tag"})}});
@@ -29,4 +38,4 @@ for(const [own,other] of [["/firmenplaner-updates/","/rhtflow-test/"],["/rhtflow
  await call("notificationclick",{notification:{close(){},data:{url:origin+other}}});
  assert.deepEqual(focused,[origin+own,"own"]);assert.equal(opened.length,0);
 }
-console.log("PWA isolation: cache ownership, offline fallback, cross-app fetch and push tested in both directions");
+console.log("PWA isolation: distinct TEST app identity, legacy season manifest repair, production identity preserved, cache ownership, offline fallback, cross-app fetch and push tested");

@@ -10,6 +10,9 @@ assert.equal(isNewerVersion("3.0.0","2.99.99"),true);
 assert.equal(isNewerVersion("invalid","2.2.17"),false);
 const stage=new URL("../staging-preview/",import.meta.url);
 const release=JSON.parse(readFileSync(new URL("release.json",stage),"utf8"));
+const manifest=JSON.parse(readFileSync(new URL("manifest.webmanifest",stage),"utf8"));
+assert.equal(manifest.id,"/rhtflow-test/");assert.equal(manifest.start_url,manifest.id);assert.equal(manifest.scope,manifest.id);
+assert.notEqual(new URL(manifest.id,"https://trummcardsgit.github.io").href,"https://trummcardsgit.github.io/");
 const current=release.version;
 const [major,minor,patch]=current.split(".").map(Number),next=[major,minor,patch+1].join(".");
 const deployedHtml=readFileSync(new URL("index.html",stage),"utf8");
@@ -27,7 +30,7 @@ const server=createServer((req,res)=>{
  if(url.pathname==="/rhtflow-test/release.json")return send("application/json",JSON.stringify({version}));
  if(url.pathname==="/rhtflow-test/sw.js")return send("text/javascript",realWorker.replace(/const CACHE=CACHE_PREFIX\+"[^"]+";/,'const CACHE=CACHE_PREFIX+"v'+version+'";').replace(/const ASSETS=\[.*?\];/s,'const ASSETS=["./","./index.html","./pwa-update.js"];'));
  if(url.pathname==="/rhtflow-test/pwa-update.js")return send("text/javascript",updater);
- if(url.pathname==="/rhtflow-test/"||url.pathname==="/rhtflow-test/index.html")return send("text/html",'<html><head><meta name="rhtflow-version" content="'+version+'"></head><body><button data-pwa-update-check>Updates prüfen</button><input id="draft"><aside id="tp-pwa-update" hidden><p id="tp-pwa-update-status"></p><button data-pwa-update-install hidden>Jetzt aktualisieren</button><button data-pwa-update-dismiss>Schließen</button></aside><script type="module" src="./pwa-update.js"></script></body></html>');
+ if(url.pathname==="/rhtflow-test/"||url.pathname==="/rhtflow-test/index.html")return send("text/html; charset=utf-8",'<html><head><meta charset="utf-8"><meta name="rhtflow-version" content="'+version+'"></head><body><button data-pwa-update-check>Updates prüfen</button><input id="draft"><aside id="tp-pwa-update" hidden><p id="tp-pwa-update-status"></p><button data-pwa-update-install hidden>Jetzt aktualisieren</button><button data-pwa-update-dismiss>Schließen</button></aside><script type="module" src="./pwa-update.js"></script></body></html>');
  res.writeHead(404).end();
 });
 await new Promise(r=>server.listen(0,"127.0.0.1",r));

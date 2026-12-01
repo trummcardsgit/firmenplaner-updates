@@ -17,7 +17,7 @@ html=html.replace('<div id="setup-warning" class="warning hidden">Die Supabase-V
 html=html.replaceAll("ilmwoapvcluoravpsrjv.supabase.co","cpycfxolqpidfjbhhsmr.supabase.co");
 writeFileSync(out+"/index.html",html);
 await prepareVendor(out);
-const manifest=JSON.parse(readFileSync(out+"/manifest.webmanifest","utf8"));manifest.name="RHTFLOW 2.0 TEST";manifest.short_name="RHTFLOW TEST";writeFileSync(out+"/manifest.webmanifest",JSON.stringify(manifest,null,2));
+const manifest=JSON.parse(readFileSync(out+"/manifest.webmanifest","utf8"));manifest.name="RHTFLOW TEST";manifest.short_name="RHTFLOW TEST";manifest.id="/rhtflow-test/";manifest.start_url="/rhtflow-test/";manifest.scope="/rhtflow-test/";writeFileSync(out+"/manifest.webmanifest",JSON.stringify(manifest,null,2));
 let worker=readFileSync(out+"/sw.js","utf8").replace('trummplaner-pwa-v2.0.0-dev.7','rhtflow-staging-v2.0.0-dev.7').replace('k.startsWith("trummplaner-pwa-v")||k.startsWith("rhtflow-pwa-v")','k.startsWith("trummplaner-staging-v")||k.startsWith("rhtflow-staging-v")');// Isolated TEST release files get unique URLs to prevent mixed cached UI builds.
 // Keep stable URLs for old open tabs and the service worker itself.
 const version=worker.match(/const CACHE=CACHE_PREFIX\+"v(\d+\.\d+\.\d+)/)?.[1];
