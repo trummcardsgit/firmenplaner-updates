@@ -4,15 +4,25 @@ import {readFileSync} from "node:fs";
 import {resolve,extname,sep} from "node:path";
 import {fileURLToPath} from "node:url";
 import {chromium} from "playwright";
-const root=fileURLToPath(new URL("../public/",import.meta.url));
+const root=fileURLToPath(new URL(process.env.RHTFLOW_TEST_BUILD==="1"?"../staging-preview/":"../public/",import.meta.url));
+const release=process.env.RHTFLOW_TEST_BUILD==="1"?JSON.parse(readFileSync(resolve(root,"release.json"),"utf8")):null;
+const prefix=release?"rht-v"+release.version.replaceAll(".","")+"-":"";
 const index=readFileSync(resolve(root,"index.html"),"utf8");
 const styles=[...index.matchAll(/<link rel="stylesheet" href="([^"]+)">/g)].map(m=>m[1]);
-assert.equal(styles.at(-1),"./avatar-frames.css");
+assert.equal(styles.at(-1),"./"+prefix+"avatar-frames.css");
+if(release){
+ assert.ok(index.includes("RHTFLOW TEST "+release.version));
+ assert.ok(index.includes('src="./'+release.entry+'"'));
+ const worker=readFileSync(resolve(root,"sw.js"),"utf8");
+ const app=readFileSync(resolve(root,release.entry),"utf8");
+ assert.ok(worker.includes("./"+release.frameCss));
+ assert.ok(app.includes("./"+prefix+"bp-inventory.js"));
+}
 const b64="UklGRsQAAABXRUJQVlA4WAoAAAACAAAAAwAAAwAAQU5JTQYAAAAAAAAAAABBTk1GSgAAAAAAAAAAAAMAAAMAAJYAAAJWUDggMgAAADABAJ0BKgQABAABQCYloAADcAD+8ut///mwP/bz/wR6Af//0uD//pcH//S4P/SkAAAAQU5NRkYAAAAAAAAAAAADAAADAACWAAAAVlA4IC4AAAA0AQCdASoEAAQAAAAmJaAAA3AA/vtV4///S4P/+lwf/9Lg/9Lg//rV5Vesq6AA";
 const image="data:image/webp;base64,"+b64;
 const photo='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><rect width="100" height="100" fill="#aaa"/></svg>');
 const fixture='<html class="tp-season-active"><head>'+styles.map(s=>'<link rel="stylesheet" href="'+s+'">').join("")+'<style>html{--season-ui-accent:#ffa755;--season-ui-secondary:#ffe1a3}body{padding:24px}.test-block{margin:12px;max-width:320px} [data-member-frame="31"]{outline:2px solid orange!important;border:2px solid gold!important;box-shadow:0 0 8px orange!important}[data-member-frame="31"]::after{content:"";position:absolute;inset:-4px;border:3px solid orange;border-radius:50%}</style></head><body class="vice-city-theme"><div class="test-block"><div class="tp-user-profile tp-profile-calling-card tp-premium-card"><button id="side" data-profile-picture class="tp-profile-picture"></button><div class="tp-profile-info"><strong data-profile-name>Beispielname</strong></div></div></div><div class="test-block tp-profile-mobile" style="display:block"><div class="tp-user-profile tp-profile-calling-card tp-premium-card"><button id="mobile" data-profile-picture class="tp-profile-picture"></button><div class="tp-profile-info"><strong data-profile-name>Beispielname</strong></div></div></div><div class="test-block"><span id="member" class="tp-member-avatar"></span><span>Kollege</span></div><div class="tp-card-full-art"><div class="tp-calling-card tp-premium-card"><span id="large" class="tp-card-large-avatar tp-profile-picture"></span><div class="tp-calling-text"><strong>Beispielname</strong></div></div></div><span id="studio" class="tp-studio-avatar tp-profile-picture"></span><script type="module" src="/fixture.js"></script></body></html>';
-const js='import {applyFrameArt} from "/bp-inventory.js";const r={season_id:2,level:5,slot:"frame",art:'+JSON.stringify(image)+'};for(const id of ["side","mobile","member","large","studio"]){const n=document.getElementById(id);n.dataset.memberFrame="31";const img=document.createElement("img");img.src='+JSON.stringify(photo)+';n.append(img);applyFrameArt(n,{frame:r});}window.clearFrame=()=>applyFrameArt(document.getElementById("side"),{});window.ready=true;';
+const js='import {applyFrameArt} from "/'+prefix+'bp-inventory.js";const r={season_id:2,level:5,slot:"frame",art:'+JSON.stringify(image)+'};for(const id of ["side","mobile","member","large","studio"]){const n=document.getElementById(id);n.dataset.memberFrame="31";const img=document.createElement("img");img.src='+JSON.stringify(photo)+';n.append(img);applyFrameArt(n,{frame:r});}window.clearFrame=()=>applyFrameArt(document.getElementById("side"),{});window.ready=true;';
 const types={".js":"text/javascript",".css":"text/css",".svg":"image/svg+xml",".webp":"image/webp",".png":"image/png",".avif":"image/avif",".woff2":"font/woff2"};
 const server=createServer((req,res)=>{
  const url=new URL(req.url,"http://localhost");
