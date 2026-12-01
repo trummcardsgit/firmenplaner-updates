@@ -180,3 +180,5 @@ html.tp-season-active{--vc-pink:var(--season-accent,#ff6bb6);--vc-rose:var(--sea
  #tp-mobile-menu-groups .tp-nav-icon--notes{background:url("./icons/nav-notes.webp") center/contain no-repeat}
  #tp-mobile-menu-groups .tp-game-nav-glyph{background:url("./icons/nav-career.webp") center/contain no-repeat;color:transparent}
 }
+
+@media(min-width:681px){.sidebar{overflow-y:auto;scrollbar-width:thin;overscroll-behavior-y:contain}}
