@@ -16,7 +16,8 @@ export function normalizeMenu(value={}){
  return {menu_order:[...new Set([...clean(value?.menu_order),...defaults])],hidden_items:clean(value?.hidden_items),ticket_order:normalizeTicketOrder(value?.ticket_order)};
 }
 export function allowedMenu(key,isAdmin){return Object.hasOwn(menuItems,key)&&(isAdmin===true||memberMenu.includes(key));}
-export function visibleMenu(value,isAdmin){const p=normalizeMenu(value);return p.menu_order.filter(k=>allowedMenu(k,isAdmin));}
+// Personal visibility is not an authorization check. Members retain their role-defined menu.
+export function visibleMenu(value,isAdmin){const p=normalizeMenu(value),hidden=new Set(isAdmin===true?p.hidden_items:[]);return p.menu_order.filter(k=>allowedMenu(k,isAdmin)&&!hidden.has(k));}
 export function moveMenu(value,key,direction,isAdmin){
  const p=normalizeMenu(value),allowed=p.menu_order.filter(k=>allowedMenu(k,isAdmin)),i=allowed.indexOf(key),j=i+direction;
  if(i<0||j<0||j>=allowed.length||![-1,1].includes(direction))return p;
@@ -27,7 +28,8 @@ const groupFor=view=>Object.keys(menuGroups).find(k=>menuGroups[k].views.include
 const topKey=view=>groupFor(view)||view;
 const groupViews=key=>menuGroups[key]?.views||[key];
 const topLabel=key=>menuGroups[key]?.label||menuItems[key];
-export function topMenu(value,isAdmin){return [...new Set(visibleMenu(value,isAdmin).map(topKey))];}
+// Keep hidden entries in the editor and order model so they can always be restored.
+export function topMenu(value,isAdmin){return [...new Set(normalizeMenu(value).menu_order.filter(k=>allowedMenu(k,isAdmin)).map(topKey))];}
 function orderedGroups(p,keys){
  const remaining=[...new Set(p.menu_order.map(topKey))].filter(k=>!keys.includes(k));
  return normalizeMenu({...p,menu_order:[...keys,...remaining].flatMap(groupViews)});
@@ -49,7 +51,7 @@ function drawGroups(doc){
   const panel=doc.getElementById(b.getAttribute("aria-controls"));if(panel)panel.hidden=!open;
  }
  for(const b of doc.querySelectorAll("[data-group-panel] button[data-view]")){
-  const selected=b.dataset.view===s.view;b.classList.toggle("active",selected);b.setAttribute("aria-pressed",String(selected));
+  const selected=!b.hidden&&b.dataset.view===s.view;b.classList.toggle("active",selected);b.setAttribute("aria-pressed",String(selected));
  }
 }
 export function resetMenuGroups(doc){groupState.delete(doc);drawGroups(doc);}
@@ -63,20 +65,21 @@ export function bindMenuGroups(doc){
  doc.addEventListener("keydown",e=>{if(e.key!=="Escape")return;const s=groupContext(doc);if(s.mobile){const key=s.mobile;close();doc.querySelector('.bottom-nav [data-menu-group="'+key+'"]')?.focus();}});
 }
 export function applyMenu(document,value,isAdmin,activeView){
- const p=normalizeMenu(value),s=groupContext(document);applyTicketOrder(document,p.ticket_order);
+ const p=normalizeMenu(value),s=groupContext(document),visible=new Set(visibleMenu(p,isAdmin));applyTicketOrder(document,p.ticket_order);
  if(s.view!==activeView){s.view=activeView;s.desktop=groupFor(activeView)||null;s.mobile=null;}
  for(const root of document.querySelectorAll("#nav,.bottom-nav")){
   const buttons=new Map([...root.querySelectorAll(":scope > button[data-view]")].map(b=>[b.dataset.view,b]));
   const groups=new Map([...root.querySelectorAll(":scope > button[data-menu-group]")].map(b=>[b.dataset.menuGroup,b]));
   const adjust=root.querySelector(":scope > [data-menu-customize]"),submenu=root.querySelector("#tp-ticket-subnav");
+  if(adjust)adjust.hidden=false;
   for(const key of [...new Set(p.menu_order.map(topKey))]){
    const g=groups.get(key);
-   if(g){g.hidden=!groupViews(key).some(v=>allowedMenu(v,isAdmin));root.insertBefore(g,adjust||null);const panel=document.getElementById(g.getAttribute("aria-controls"));if(panel&&panel.parentElement===root)root.insertBefore(panel,adjust||null);continue;}
-   const b=buttons.get(key);if(!b)continue;b.hidden=!allowedMenu(key,isAdmin);root.insertBefore(b,adjust||null);
+   if(g){g.hidden=!groupViews(key).some(v=>visible.has(v));root.insertBefore(g,adjust||null);const panel=document.getElementById(g.getAttribute("aria-controls"));if(panel&&panel.parentElement===root)root.insertBefore(panel,adjust||null);continue;}
+   const b=buttons.get(key);if(!b)continue;b.hidden=!visible.has(key);root.insertBefore(b,adjust||null);
    if(key==="tickets"&&submenu){root.insertBefore(submenu,adjust||null);submenu.hidden=b.hidden||activeView!=="tickets";b.setAttribute("aria-expanded",String(!submenu.hidden));}
   }
  }
- for(const b of document.querySelectorAll("[data-group-panel] button[data-view]"))b.hidden=!allowedMenu(b.dataset.view,isAdmin);
+ for(const b of document.querySelectorAll("[data-group-panel] button[data-view]"))b.hidden=!visible.has(b.dataset.view);
  drawGroups(document);
 }
 export function createMenuEditor({document,db,userId,isAdmin,onSaved,onError}){
@@ -85,12 +88,17 @@ export function createMenuEditor({document,db,userId,isAdmin,onSaved,onError}){
  let draft=normalizeMenu(),owner=null,busy=false,epoch=0,ticketOnly=false;
  function draw(){
   rows.replaceChildren();
-  const allowed=topMenu(draft,isAdmin());
+  const admin=isAdmin()===true,allowed=topMenu(draft,admin),hidden=new Set(admin?draft.hidden_items:[]);
+  const help=document.getElementById("tp-menu-help");if(help)help.textContent=admin?"Sortiere dein Menü per Pfeiltasten oder Drag & Drop. Entferne Häkchen, um Haupt- oder Untermenüpunkte auszublenden. Du kannst alles jederzeit wieder einblenden. Die Auswahl gilt auf allen Geräten.":"Sortiere dein Menü per Pfeiltasten oder Drag & Drop. Die sichtbaren Menüpunkte werden durch deine Rolle bestimmt. Die Reihenfolge gilt auf allen Geräten.";
+  function toggle(keys,show,selector){if(busy||isAdmin()!==true)return;const next=new Set(draft.hidden_items);for(const k of keys){if(show)next.delete(k);else next.add(k);}draft.hidden_items=[...next];draw();rows.querySelector(selector)?.focus();}
   for(const [i,key] of allowed.entries()){
    const row=document.createElement("div");row.className="tp-menu-row";row.dataset.menuKey=key;
    const label=document.createElement("span");label.textContent=topLabel(key);
-   const checkLabel=document.createElement("label"),check=document.createElement("input");check.type="checkbox";check.checked=true;check.disabled=true;check.setAttribute("aria-label",topLabel(key)+" anzeigen");
-   checkLabel.append(check,document.createTextNode("Sichtbar · Rolle"));
+   const views=groupViews(key).filter(v=>allowedMenu(v,admin)),count=views.filter(v=>!hidden.has(v)).length;
+   const checkLabel=document.createElement("label"),check=document.createElement("input");check.type="checkbox";check.checked=count===views.length;check.indeterminate=count>0&&count<views.length;check.disabled=busy||!admin;check.dataset.menuVisibility=key;check.setAttribute("aria-label",topLabel(key)+" anzeigen");
+   check.onchange=()=>toggle(views,check.checked,'[data-menu-visibility="'+key+'"]');
+   checkLabel.append(check,document.createTextNode(admin?(check.indeterminate?"Teilweise":"Anzeigen"):"Sichtbar · Rolle"));
+   row.classList.toggle("tp-menu-row-hidden",count===0);
    const controls=document.createElement("div");controls.className="tp-menu-move";
    for(const [dir,symbol,word] of [[-1,"↑","nach oben"],[1,"↓","nach unten"]]){
     const b=document.createElement("button");b.type="button";b.textContent=symbol;b.setAttribute("aria-label",topLabel(key)+" "+word);b.disabled=busy||(dir===-1?i===0:i===allowed.length-1);
@@ -100,7 +108,18 @@ export function createMenuEditor({document,db,userId,isAdmin,onSaved,onError}){
    row.ondragstart=e=>{e.dataTransfer.setData("text/plain",key);e.dataTransfer.effectAllowed="move";};
    row.ondragover=e=>{if(!busy)e.preventDefault();};
    row.ondrop=e=>{e.preventDefault();if(busy)return;const from=e.dataTransfer.getData("text/plain");const visible=topMenu(draft,isAdmin());if(from===key||!visible.includes(from))return;const order=visible.filter(k=>k!==from);const rect=row.getBoundingClientRect();order.splice(order.indexOf(key)+(e.clientY>rect.top+rect.height/2?1:0),0,from);draft=orderedGroups(draft,order);draw();};
-   row.append(label,checkLabel,controls);rows.append(row);
+   row.append(label,checkLabel,controls);
+   if(admin&&menuGroups[key]){
+    const children=document.createElement("div");children.className="tp-menu-children";
+    for(const view of views){
+     const child=document.createElement("label"),input=document.createElement("input");
+     input.type="checkbox";input.checked=!hidden.has(view);input.disabled=busy;input.dataset.menuChild=view;input.setAttribute("aria-label",menuItems[view]+" anzeigen");
+     input.onchange=()=>toggle([view],input.checked,'[data-menu-child="'+view+'"]');
+     child.append(input,document.createTextNode(menuItems[view]));children.append(child);
+    }
+    row.append(children);
+   }
+   rows.append(row);
   }
   ticketRows.replaceChildren();
   for(const [i,key] of draft.ticket_order.entries()){
