@@ -1,5 +1,5 @@
 // Build a separate staging ZIP directory. Never modify the production checkout.
-import {cpSync,writeFileSync,mkdirSync,readFileSync} from "node:fs";
+import {cpSync,writeFileSync,mkdirSync,readFileSync,readdirSync} from "node:fs";
 import {resolve} from "node:path";
 import {prepareVendor} from "./prepare-vendor.mjs";
 const out=resolve("cloud/staging-preview");
@@ -18,5 +18,17 @@ html=html.replaceAll("ilmwoapvcluoravpsrjv.supabase.co","cpycfxolqpidfjbhhsmr.su
 writeFileSync(out+"/index.html",html);
 await prepareVendor(out);
 const manifest=JSON.parse(readFileSync(out+"/manifest.webmanifest","utf8"));manifest.name="RHTFLOW 2.0 TEST";manifest.short_name="RHTFLOW TEST";writeFileSync(out+"/manifest.webmanifest",JSON.stringify(manifest,null,2));
-let worker=readFileSync(out+"/sw.js","utf8").replace('trummplaner-pwa-v2.0.0-dev.7','rhtflow-staging-v2.0.0-dev.7').replace('k.startsWith("trummplaner-pwa-v")||k.startsWith("rhtflow-pwa-v")','k.startsWith("trummplaner-staging-v")||k.startsWith("rhtflow-staging-v")');writeFileSync(out+"/sw.js",worker);
+let worker=readFileSync(out+"/sw.js","utf8").replace('trummplaner-pwa-v2.0.0-dev.7','rhtflow-staging-v2.0.0-dev.7').replace('k.startsWith("trummplaner-pwa-v")||k.startsWith("rhtflow-pwa-v")','k.startsWith("trummplaner-staging-v")||k.startsWith("rhtflow-staging-v")');// Isolated TEST release files get unique URLs to prevent mixed cached UI builds.
+// Keep stable URLs for old open tabs and the service worker itself.
+const version=worker.match(/const CACHE=CACHE_PREFIX\+"v(\d+\.\d+\.\d+)/)?.[1];
+if(!version)throw Error("Missing release version");
+const prefix="rht-v"+version.replaceAll(".","")+"-";
+const versioned=new Set(readdirSync(out).filter(f=>/\.(?:js|css)$/.test(f)&&f!=="sw.js"&&!f.startsWith("rht-v")));
+const rewrite=text=>text.replace(/(["'])\.\/([a-z0-9][a-z0-9.-]*\.(?:js|css))\1/gi,(all,q,file)=>versioned.has(file)?q+"./"+prefix+file+q:all);
+for(const file of versioned){const original=readFileSync(out+"/"+file,"utf8");writeFileSync(out+"/"+prefix+file,file.endsWith(".js")?rewrite(original):original);}
+html=rewrite(html).replace("<title>RHTFLOW 2.0 – TEST</title>","<title>RHTFLOW TEST "+version+"</title>").replace('<div class="eyebrow">RHTFLOW 2.1</div>','<div class="eyebrow">RHTFLOW TEST '+version+'</div>').replace("TESTVERSION – keine produktiven Daten verwenden.","TESTVERSION "+version+" – keine produktiven Daten verwenden.");
+writeFileSync(out+"/index.html",html);
+worker=worker.replace("const ASSETS=[","const ASSETS=["+[...versioned].map(f=>JSON.stringify("./"+prefix+f)).join(",")+",");
+writeFileSync(out+"/release.json",JSON.stringify({version,entry:prefix+"app.js",frameCss:prefix+"avatar-frames.css"}));
+writeFileSync(out+"/sw.js",worker);
 console.log(url?"Staging build configured":"Staging build with login disabled until configured");

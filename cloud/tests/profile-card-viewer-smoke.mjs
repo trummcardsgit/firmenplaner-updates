@@ -19,13 +19,13 @@ const viewer=createCardViewer({document:doc,db,userId:()=>uid,staging:true,editA
 const flush=()=>new Promise(r=>setTimeout(r,0));
 doc.querySelector(".tp-user-profile [data-profile-picture]").click();await flush();
 assert.ok(dialog.open);assert.equal(dialog.querySelector(".tp-card-full-art .tp-calling-card").dataset.cardArt,"11");
-assert.equal(dialog.querySelector(".tp-card-large-avatar").dataset.memberFrame,"26");
+assert.equal(dialog.querySelector(".tp-card-large-avatar").dataset.avatarFrame,"26");
 assert.equal(dialog.querySelector(".tp-card-large-avatar img").getAttribute("src"),avatar);
 assert.match(dialog.textContent,/Retro Agent/);assert.match(dialog.textContent,/Prestige 2 · Level 9/);
 dialog.querySelector('[data-card-tab="colleagues"]').click();assert.equal(dialog.querySelectorAll("[data-card-select]").length,2);
 dialog.querySelector('[data-card-select="'+demoId+'"]').click();await flush();
 assert.equal(dialog.querySelector(".tp-card-full-art .tp-calling-card").dataset.cardArt,"30");
-assert.equal(dialog.querySelector(".tp-card-large-avatar").dataset.memberFrame,"27");
+assert.equal(dialog.querySelector(".tp-card-large-avatar").dataset.avatarFrame,"27");
 assert.equal(dialog.querySelector(".tp-card-large-avatar img").getAttribute("src"),"./icons/profile-card-demo.svg");
 assert.match(dialog.textContent,/Vice Legend/);assert.match(dialog.textContent,/Neon Trophy Tower/);assert.match(dialog.textContent,/Prestige 4 · Level 42/);assert.match(dialog.textContent,/SIMULIERTER MITARBEITER/);
 assert.equal(dialog.querySelector('[data-card-action="avatar"]'),null);

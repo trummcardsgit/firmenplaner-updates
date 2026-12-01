@@ -24,7 +24,7 @@ assert.equal(el.querySelectorAll("[data-bps-pick]").length,10);
 assert.equal(el.querySelectorAll("[data-bps-stage] .tp-bp-reward").length,2);
 ui.category="Visitenkarte";ui.view="profile";ui.level=3;updateStudio(el,d,ui);
 assert.match(el.querySelector("[data-bps-stage]").innerHTML,/calling-card/);
-assert.equal(el.querySelector("[data-bps-stage] [data-member-frame]").dataset.memberFrame,"31");
+assert.equal(el.querySelector("[data-bps-stage] [data-avatar-frame]").dataset.avatarFrame,"31");
 const published={...d,published:true};assert.match(bpAdminMarkup([],published),/<fieldset disabled>/);
 let current=structuredClone(d),saved=null;const db={async rpc(fn,args){if(fn==="tp_admin_season_design")return{data:[]};if(args.p_action==="list")return{data:[{id:3,name:d.name,starts:d.starts,ends:d.ends,level_count:30,revision:current.revision,published:false}]};if(args.p_action==="get")return{data:structuredClone(current)};if(args.p_action==="save"){saved=structuredClone(args.p_payload);return{data:{id:3,revision:2}};}throw Error("unexpected RPC");}};
 const live=new JSDOM('<section id="tp-bps-admin"></section>').window.document;const controller=createBpSeasonAdmin({document:live,db,userId:()=>"admin",isAdmin:()=>true,staging:true,notice:()=>{},fail:e=>{throw e},onChange:async()=>{}});

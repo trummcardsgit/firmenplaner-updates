@@ -1,3 +1,4 @@
+import {setAvatarFrame} from "./avatar-render.js";
 import {rewardArtPath,rewardArtwork,artSource,isWinterCallingCard} from "./bp-art.js";
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const slots={banner:"Visitenkarte",title:"Titel",showcase:"Trophäe",frame:"Profilbildrahmen"};
@@ -35,27 +36,13 @@ export function profileFrameLevel(active){return (active?.frame?.season_id>1||cu
 // One frame renderer for own profile, member labels, large card and Studio preview.
 export function applyFrameArt(node,active){
  const level=profileFrameLevel(active),reward=active?.frame;
- // The old level-based outline must not win even if an older theme is cached.
- node.style.setProperty("border","0","important");
- node.style.setProperty("outline","none","important");
- node.style.setProperty("box-shadow","none","important");
- node.style.setProperty("padding","0","important");
- if(level)node.dataset.memberFrame=String(level);else delete node.dataset.memberFrame;
  const source=level?artSource(reward):null;
- if(source){
-  node.dataset.frameArt="true";
-  const css='url("'+source+'")';
-  // Keep the original animated WebP and do not restart it on unrelated renders.
-  if(node.style.getPropertyValue("--bp-frame-art")!==css)node.style.setProperty("--bp-frame-art",css);
- }else{
-  delete node.dataset.frameArt;
-  node.style.removeProperty("--bp-frame-art");
- }
+ setAvatarFrame(node,source,level);
 }
 export function applyEquipment(doc,rows){
  const active=equippedRewards(rows),body=doc.body;
  const frame=profileFrameLevel(active);
- for(const node of doc.querySelectorAll("[data-profile-picture],#tp-avatar-preview")){if(frame)node.dataset.memberFrame=String(frame);else delete node.dataset.memberFrame;applyFrameArt(node,active);}
+ for(const node of doc.querySelectorAll("[data-profile-picture],#tp-avatar-preview"))applyFrameArt(node,active);
  for(const slot of ["frame","background","effect","color","theme","comment","menu","master"]){delete body.dataset["bp"+slot[0].toUpperCase()+slot.slice(1)];}
  for(const el of doc.querySelectorAll(".tp-user-profile")){
   el.querySelector(".tp-equipped-cosmetics")?.remove();

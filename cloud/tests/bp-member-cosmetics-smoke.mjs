@@ -9,14 +9,14 @@ const doc=new JSDOM('<main>'+memberLabel("v","Colleague")+memberLabel("v","Colle
 paintMemberCosmetics(doc,map);
 assert.equal(doc.querySelectorAll('[data-member-label="v"] .tp-member-title').length,2);
 assert.equal(doc.querySelector('[data-member-label="v"] .tp-member-title').textContent,"[Night Shift]");
-assert.equal(doc.querySelector('[data-member-avatar="v"]').dataset.memberFrame,"5");
-assert.equal(doc.querySelector('[data-member-avatar="x"]').dataset.memberFrame,"27");
+assert.equal(doc.querySelector('[data-member-avatar="v"]').dataset.avatarFrame,"5");
+assert.equal(doc.querySelector('[data-member-avatar="x"]').dataset.avatarFrame,"27");
 assert.equal(doc.querySelector('[data-member-label="x"] .tp-member-title').textContent,"[Vice Legend]");
 assert.equal(doc.querySelectorAll(".tp-colleague-card-row").length,2);assert.equal(doc.querySelector(".tp-colleague-card-row .tp-calling-card").dataset.cardArt,"3");
 assert.doesNotMatch(doc.body.textContent,/Inactive|Forged/);
-paintMemberCosmetics(doc,new Map());assert.equal(doc.querySelectorAll(".tp-member-title").length,0);assert.equal(doc.querySelector("[data-member-frame]"),null);
+paintMemberCosmetics(doc,new Map());assert.equal(doc.querySelectorAll(".tp-member-title").length,0);assert.equal(doc.querySelector("[data-avatar-frame]"),null);
 let uid="u",calls=0;const controller=createMemberCosmetics({document:doc,userId:()=>uid,db:{async rpc(fn){assert.equal(fn,"tp_bp_member_cosmetics");calls++;return {data:rows};}}});
 assert.equal(await controller.refresh(),true);const el=doc.createElement("div");el.innerHTML=memberLabel("v","New ticket author");doc.body.append(el);await new Promise(r=>setTimeout(r,0));assert.equal(el.querySelector(".tp-member-title").textContent,"[Night Shift]");
 controller.own("u",[{...rows[0],owner_id:undefined}]);assert.equal(doc.querySelector('[data-member-label="u"] .tp-member-title').textContent,"[Night Shift]");assert.equal(calls,1);
-uid=null;controller.reset();assert.equal(doc.querySelectorAll(".tp-member-title").length,0);assert.equal(doc.querySelector("[data-member-frame]"),null);
+uid=null;controller.reset();assert.equal(doc.querySelectorAll(".tp-member-title").length,0);assert.equal(doc.querySelector("[data-avatar-frame]"),null);
 console.log("Member cosmetics: shared identity, independent frame/title, calling card gallery, late ticket DOM and logout passed");

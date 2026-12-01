@@ -9,8 +9,7 @@ export function cosmeticTitle(active){return active?.title?.name||"";}
 export function cosmeticFrame(active){return profileFrameLevel(active);}
 export function paintMemberCosmetics(doc,map){
  for(const node of doc.querySelectorAll("[data-member-avatar]")){
-  const frame=cosmeticFrame(map.get(node.dataset.memberAvatar));
-  if(frame)node.dataset.memberFrame=String(frame);else delete node.dataset.memberFrame;applyFrameArt(node,map.get(node.dataset.memberAvatar));
+  applyFrameArt(node,map.get(node.dataset.memberAvatar));
  }
  for(const node of doc.querySelectorAll("[data-member-label]")){
   const name=node.querySelector("[data-member-name]");if(!name)continue;
