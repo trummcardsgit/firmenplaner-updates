@@ -17,7 +17,7 @@ const labels={
  projects:["Projekte","Projekte"],
  documents:["Word-Dokumente","Word"],
  companies:["Firmen","Firmen"],
- settings:["Einstellungen","Mehr"]
+ settings:["Einstellungen","Einstellungen"]
 };
 const views=Object.keys(labels);
 const desktop=doc.querySelectorAll("#nav button[data-view]");
@@ -25,7 +25,7 @@ const mobile=doc.querySelectorAll(".bottom-nav button[data-view],#tp-mobile-menu
 assert.equal(desktop.length,13,"Nine original sections plus Tickets and Admin");
 assert.equal(mobile.length,13,"Nine original sections plus mobile Tickets and Admin");
 for(const nav of ["#nav",".bottom-nav"]){
- const admin=doc.querySelector(nav+' button[data-view="admin"]');
+ const admin=doc.querySelector(nav+' button[data-view="admin"]'+(nav===".bottom-nav"?' ,#tp-mobile-menu-groups button[data-view="admin"]':''));
  assert.ok(admin?.hidden,"Admin must be hidden before authorization");
  assert.ok(doc.querySelector(nav+' button[data-view="tickets"]'),"Ticket menu entry missing");
 }
@@ -98,3 +98,5 @@ for(const [view,item] of Object.entries(premium)){
 assert.match(read("app.js"),/\["inventory","statistics"\]\.includes\(state\.view\)\?"\.\/icons\/hd-"\+state\.view\+"\.avif"/);
 assert.match(custom,/\.tp-menu-premium-icon\{display:block;width:38px;height:38px;object-fit:contain/);
 console.log("Approved Inventory and Statistics icons: exact artwork hashes, both navigation layouts, header art, and offline assets verified.");
+
+for(const nav of ["#nav",".bottom-nav"]){const group=doc.querySelector(nav+' [data-menu-group="management"]');assert.ok(group.hidden);assert.equal(group.querySelector("img").getAttribute("src"),"./icons/nav-settings.webp");assert.equal(group.textContent,"Verwaltung");}

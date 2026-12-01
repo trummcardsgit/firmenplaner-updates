@@ -85,3 +85,11 @@ for(const file of ["styles.css","vice-city-theme.css","game-progression.css","ti
  const css=readFileSync(new URL("../public/"+file,import.meta.url),"utf8");assert.match(css,/var\(--season-ui-/);
 }
 console.log("Season palette: 21 roles, seven previews, scoped variables, mobile, presets, HEX and safe JSON import/export passed");
+
+const groupDoc=new JSDOM(readFileSync(new URL("../public/index.html",import.meta.url),"utf8")).window.document;
+const managementDesign={name:"Winter",palette:{},assets:{settings:src,admin:src}};
+applySeasonDesign(groupDoc,managementDesign,"settings");
+for(const b of groupDoc.querySelectorAll('[data-menu-group="management"],[data-group-panel="management"] button'))assert.equal(b.querySelector(".tp-season-nav-icon").getAttribute("src"),src);
+applySeasonDesign(groupDoc,null,"settings");
+for(const b of groupDoc.querySelectorAll('[data-menu-group="management"],[data-group-panel="management"] button'))assert.equal(b.querySelector(".tp-season-nav-icon"),null);
+assert.equal(Object.keys(assetLabels).length,19,"No database schema or asset slot change");

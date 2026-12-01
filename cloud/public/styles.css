@@ -587,3 +587,11 @@ dialog.tp-project-delete-dialog::backdrop{background:var(--season-ui-background-
 .tp-pwa-update p{font-size:.88rem;line-height:1.45;margin:6px 0 0;overflow-wrap:anywhere}
 .tp-pwa-update-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 @media(max-width:680px){.tp-pwa-update{bottom:calc(78px + env(safe-area-inset-bottom));right:10px;width:calc(100vw - 20px)}}
+
+/* Personal admin menu visibility; keep hidden rows available for restoration. */
+.tp-menu-row-hidden{border-style:dashed}
+.tp-menu-row-hidden>span{color:var(--season-ui-muted,#cab2d8)}
+.tp-menu-children{grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:8px 12px;padding:8px 0 2px 12px;border-top:1px solid var(--season-ui-border-a33,#71558355);border-left:2px solid var(--season-ui-accent-a40,#b47adf66)}
+.tp-menu-row .tp-menu-children label{white-space:normal;min-height:28px;cursor:pointer}
+.tp-menu-row .tp-menu-children input[type=checkbox]{flex-shrink:0}
+.tp-menu-row input[type=checkbox]:not(:disabled){cursor:pointer}
