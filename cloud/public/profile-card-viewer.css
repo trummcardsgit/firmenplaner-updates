@@ -1,0 +1,40 @@
+
+/* Large personal calling card and team directory; existing artwork and animation are reused. */
+.tp-user-profile{cursor:pointer;transition:filter .15s,box-shadow .15s}
+.tp-user-profile:hover{filter:brightness(1.12)}
+.tp-profile-info[role=button]:focus-visible{outline:2px solid var(--season-accent,#ff6bb6);outline-offset:3px;border-radius:4px}
+#tp-card-dialog{width:min(1040px,calc(100vw - 28px));max-width:1040px;max-height:92dvh;overflow:auto;padding:clamp(14px,2.4vw,27px);border:1px solid var(--season-border,#895d9e);border-radius:18px;background:var(--season-surface,#211b34);color:var(--season-text,#f7efff)}
+.tp-card-dialog-header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+.tp-card-dialog-header h2{margin:0;font-size:clamp(1.2rem,3vw,1.8rem)}
+.tp-card-dialog-header button{min-width:42px}
+#tp-card-dialog-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:20px}
+#tp-card-dialog-tabs button[aria-pressed=true]{border:2px solid var(--season-accent,#ff6bb6);background:var(--season-raised,#493052);color:var(--season-text,#fff)}
+.tp-card-view-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+.tp-card-view-heading h3{margin:4px 0 0;font-size:1.35rem}
+.tp-card-view-heading small{font-weight:800;letter-spacing:1.4px;color:var(--season-accent,#ff9ad6)}
+.tp-card-full-art{margin-bottom:20px}
+.tp-card-full-art .tp-calling-card.tp-premium-card{max-width:none;min-height:150px;aspect-ratio:4/1;padding:clamp(14px,3vw,32px);display:flex;align-items:center;justify-content:flex-start;gap:clamp(12px,2.5vw,25px);margin:0;border-radius:12px}
+.tp-card-full-art .tp-calling-card::before{background-image:linear-gradient(90deg,rgba(0,0,0,.62),rgba(0,0,0,.34) 48%,transparent 84%),var(--card-art);background-size:100% 100%;background-position:center}
+.tp-card-full-art .tp-calling-text{width:auto;flex:1;min-width:0;gap:7px}
+.tp-card-full-art .tp-calling-text strong{font-size:clamp(1rem,3vw,2.15rem);color:#fff!important;text-shadow:0 2px 6px #000}
+.tp-card-full-art .tp-calling-title{font-size:clamp(.85rem,2vw,1.35rem);color:#ffe0a6!important;text-shadow:0 2px 6px #000}
+.tp-card-full-art .tp-card-large-avatar{width:clamp(54px,11vw,122px);height:clamp(54px,11vw,122px);min-width:clamp(54px,11vw,122px);font-size:clamp(1rem,4vw,2.6rem);overflow:visible;position:relative;flex-shrink:0;box-shadow:0 4px 15px #0007}
+.tp-card-full-art .tp-card-large-avatar img{border-radius:50%;object-fit:cover}
+.tp-card-level,.tp-card-inline-trophy{font-size:clamp(.7rem,1.55vw,1rem);color:#fff!important;font-weight:650;text-shadow:0 1px 5px #000;display:flex;align-items:center;gap:6px;overflow-wrap:anywhere}
+.tp-card-trophy-art{width:27px;height:27px;object-fit:contain;vertical-align:middle;flex-shrink:0}
+.tp-card-equipment{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.tp-card-equipment>div{display:grid;gap:5px;align-content:start;padding:13px;border:1px solid var(--season-border,#795787);border-radius:10px;background:var(--season-raised,#32243f);overflow-wrap:anywhere}
+.tp-card-equipment small{color:var(--season-muted,#c8b7db);font-size:.77rem}
+.tp-card-equipment strong{font-size:.92rem;display:flex;align-items:center;gap:7px}
+.tp-card-detail-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
+.tp-card-directory{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));gap:12px;margin-top:12px}
+.tp-card-directory-item{min-width:0;text-align:left;display:grid;gap:10px;padding:12px;border:1px solid var(--season-border,#795787);border-radius:13px;background:var(--season-raised,#302440)}
+.tp-card-directory-item:hover,.tp-card-directory-item:focus-visible{border-color:var(--season-accent,#ff6bb6)}
+.tp-card-directory-info{display:grid;gap:3px;overflow-wrap:anywhere}
+.tp-card-directory-info small,.tp-card-directory-open{font-size:.82rem;color:var(--season-muted,#d8c8e7)}
+.tp-card-directory-item .tp-calling-card.tp-premium-card{margin:0;width:100%;min-height:75px}
+.tp-card-directory-item .tp-calling-text strong{font-size:1rem}
+.tp-card-directory-item .tp-calling-title{font-size:.85rem}
+.tp-card-search{display:grid;gap:5px}
+.tp-card-empty{padding:16px;text-align:center}
+@media(max-width:600px){#tp-card-dialog{padding:12px}.tp-card-equipment{grid-template-columns:repeat(2,minmax(0,1fr))}.tp-card-full-art .tp-calling-card.tp-premium-card{min-height:130px;padding:10px;gap:10px;aspect-ratio:2.65/1}.tp-card-full-art .tp-calling-text{gap:4px}.tp-card-full-art .tp-card-large-avatar{width:62px;height:62px;min-width:62px}.tp-card-inline-trophy .tp-card-trophy-art{width:20px;height:20px}#tp-card-dialog-tabs{gap:6px}#tp-card-dialog-tabs button{font-size:.83rem;padding:10px 6px}}
