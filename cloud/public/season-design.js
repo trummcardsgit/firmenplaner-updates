@@ -29,7 +29,7 @@ export function isUnsupportedAnimatedBackground(bytes,type){
  const b=bytes instanceof Uint8Array?bytes:new Uint8Array(bytes),v=new DataView(b.buffer,b.byteOffset,b.byteLength);
  const tag=i=>String.fromCharCode(...b.subarray(i,i+4));
  if(type==="image/apng"||type==="image/gif")return true;
- if(type==="image/png"&&b.length>=8&&tag(1)==="PNG\r"){
+ if(type==="image/png"&&b.length>=8&&b[0]===137&&tag(1)==="PNG\r"&&b[5]===10&&b[6]===26&&b[7]===10){
   for(let p=8;p+12<=b.length;){const n=v.getUint32(p),end=p+12+n;if(end>b.length)break;if(tag(p+4)==="acTL")return true;if(tag(p+4)==="IEND")break;p=end;}
  }
  if(type==="image/avif"&&b.length>=16&&tag(4)==="ftyp"){
