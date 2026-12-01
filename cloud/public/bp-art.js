@@ -54,13 +54,13 @@ export function bannerFileInfo(src){
  try{const b=Uint8Array.from(atob(src.slice(WEBP_URI_PREFIX.length)),c=>c.charCodeAt(0));return inspectWebp(b);}catch{return null;}
 }
 export async function preserveAnimatedBanner(file,kind){
- if(kind!=="Visitenkarte"||!(file.type==="image/webp"||/\.webp$/i.test(file.name||"")))return null;
+ if(!["Visitenkarte","Profilbildrahmen"].includes(kind)||!(file.type==="image/webp"||/\.webp$/i.test(file.name||"")))return null;
  if(file.size>10000000)throw Error("Bild ist zu groß.");
  const bytes=new Uint8Array(await file.arrayBuffer());
  const info=inspectWebp(bytes); // Corrupt animation must never fall back to a static canvas.
  if(!info.animated)return null;
- if(Math.ceil(bytes.length/3)*4+WEBP_URI_PREFIX.length>220000)throw Error("Animierte Visitenkarte ist zu groß. Bitte WebP auf höchstens 164 KB optimieren. Die Datei wurde nicht verändert.");
- if(info.width>1200||info.height>1200||info.width*info.height>1440000||info.frames>600)throw Error("Animierte Visitenkarte ist zu groß oder hat zu viele Einzelbilder. Empfohlen: 1200 × 300 Pixel, bis 600 Bilder.");
+ if(Math.ceil(bytes.length/3)*4+WEBP_URI_PREFIX.length>220000)throw Error("Animierte Grafik ist zu groß. Bitte WebP auf höchstens 164 KB optimieren. Die Datei wurde nicht verändert.");
+ if(info.width>1200||info.height>1200||info.width*info.height>1440000||info.frames>600)throw Error("Animierte Grafik ist zu groß oder hat zu viele Einzelbilder. Maximal 1200 × 1200 Pixel und 600 Bilder.");
  let binary="";for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));
  return WEBP_URI_PREFIX+btoa(binary);
 }

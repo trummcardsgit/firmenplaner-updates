@@ -63,6 +63,6 @@ export function updateStudio(el,draft,ui,{track=true}={}){
   const equipped={};for(const r of rewards.filter(r=>r.unlocked))equipped[r.slot]=r;
   if(selected){const r=studioReward(selected,draft);equipped[r.slot]=r;}
   stage.innerHTML='<div class="tp-studio-profile"><small>VISITENKARTE · TESTPROFIL</small>'+callingCardMarkup("Testprofil",equipped)+'<div class="tp-studio-profile-cosmetics"><div class="tp-studio-avatar tp-profile-picture" role="img" aria-label="Beispielprofilbild">TP</div><div><strong>Testprofil</strong><small>Prestige 4 · Level 42</small><small>'+esc(equipped.title?.name||"Kein Titel")+'</small></div></div><div class="tp-studio-profile-items">'+Object.entries(equipped).map(([slot,r])=>'<article class="tp-bp-reward '+(Object.hasOwn(rarity,r.rarity)?r.rarity:"common")+' unlocked"><small>'+esc(r.kind)+'</small>'+rewardArtwork(r)+'<strong>'+esc(r.name)+'</strong></article>').join("")+'</div></div>';
-  const avatar=stage.querySelector(".tp-studio-avatar"),frame=profileFrameLevel(equipped);if(frame)avatar.dataset.memberFrame=String(frame);applyFrameArt(avatar,equipped);
+  const avatar=stage.querySelector(".tp-studio-avatar");applyFrameArt(avatar,equipped);
  }
 }

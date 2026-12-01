@@ -34,5 +34,6 @@ assert.match(rewardArtwork(custom),/bp-winter-30.svg/);
 assert.match(callingCardMarkup("Test",{banner:custom}),/bp-winter-30.svg/);
 const frame={season_id:1,level:5,kind:"Profilbildrahmen",art:"./icons/bp-winter-5.svg"};
 assert.equal(profileFrameLevel({frame}),31);
-const node=doc.createElement("span");applyFrameArt(node,{frame});assert.match(node.style.getPropertyValue("--bp-frame-art"),/bp-winter-5.svg/);
+const node=doc.createElement("span");applyFrameArt(node,{frame});assert.equal(node.querySelector(".tp-avatar-frame-art")?.getAttribute("src"),"./icons/bp-winter-5.svg");
+assert.equal(node.hasAttribute("data-member-frame"),false);
 console.log("Existing battle passes: full empty-paused editor, protected progress, live visual save, custom legacy artwork passed");

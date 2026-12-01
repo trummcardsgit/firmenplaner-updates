@@ -16,19 +16,21 @@ assert.doesNotMatch(html.slice(0, guardIndex), /<script\b/i, "No executable scri
 assert.match(worker, /const ASSETS=\[[^\]]*"\.\/frame-guard\.js"/, "Frame guard must remain available to the offline shell");
 
 function runGuard({framed = false, blockedTop = false} = {}) {
-  const state = {revealed: false, stopped: false, hidden: true, inert: false, ariaHidden: false, display: null};
+  const state = {revealed: false, stopped: false, hidden: true, inert: false, ariaHidden: false, display: null, startupPending: false};
   const ownWindow = {};
   const root = {
     hidden: true,
     inert: false,
     removeAttribute(name) {
       if (name === "hidden") {
+        assert.equal(state.startupPending,true,"Neutral startup screen must be armed before the document is revealed");
         state.revealed = true;
         this.hidden = false;
       }
     },
     setAttribute(name, value) {
       if (name === "aria-hidden" && value === "true") state.ariaHidden = true;
+      if (name === "data-startup-pending") state.startupPending = true;
     },
     style: {
       setProperty(name, value, priority) {
@@ -56,9 +58,10 @@ function runGuard({framed = false, blockedTop = false} = {}) {
   return state;
 }
 
-assert.deepEqual(runGuard(), {revealed: true, stopped: false, hidden: false, inert: false, ariaHidden: false, display: null});
+assert.deepEqual(runGuard(), {revealed: true, stopped: false, hidden: false, inert: false, ariaHidden: false, display: null, startupPending: true});
 for (const result of [runGuard({framed: true}), runGuard({blockedTop: true})]) {
   assert.equal(result.revealed, false, "Framed content must never be revealed");
+  assert.equal(result.startupPending,false,"Do not start a framed app");
   assert.equal(result.hidden, true, "Framed document root must remain concealed");
   assert.equal(result.stopped, true, "Framed resource loading must stop");
   assert.equal(result.inert, true, "Framed controls must be non-interactive");

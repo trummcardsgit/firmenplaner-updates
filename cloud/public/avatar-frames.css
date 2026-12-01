@@ -1,0 +1,85 @@
+/* Original art only, as an independent image. The legacy pseudo-element is disabled. */
+:is(.tp-profile-picture,.tp-member-avatar){
+ position:relative;border:0!important;outline:none!important;box-shadow:none!important;padding:0!important;
+}
+:is(.tp-profile-picture,.tp-member-avatar)::after{content:none!important;display:none!important}
+:is(.tp-profile-picture,.tp-member-avatar)[data-frame-art="true"]{
+ display:inline-grid;place-items:center;position:relative;isolation:isolate;
+ border-radius:0!important;overflow:visible!important;background:transparent!important;
+}
+:is(.tp-profile-picture,.tp-member-avatar)>.tp-avatar-photo{
+ display:block;width:100%;height:100%;object-fit:cover;border-radius:50%;
+ border:0!important;outline:none!important;box-shadow:none!important;padding:0!important;
+}
+:is(.tp-profile-picture,.tp-member-avatar)[data-frame-art="true"]>:is(.tp-avatar-photo,.tp-avatar-initials){
+ grid-area:1/1;position:relative;z-index:1;width:70%;height:70%;min-width:0;min-height:0;
+ max-width:70%;max-height:70%;margin:0;object-fit:cover;border-radius:50%;
+ border:0!important;outline:none!important;box-shadow:none!important;
+}
+.tp-avatar-initials{display:grid;place-items:center;line-height:1}
+:is(.tp-profile-picture,.tp-member-avatar)>.tp-avatar-frame-art{
+ position:absolute!important;inset:0!important;z-index:2;display:block!important;
+ width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;
+ min-width:0!important;min-height:0!important;object-fit:contain!important;object-position:center;
+ border:0!important;border-radius:0!important;outline:none!important;box-shadow:none!important;
+ background:transparent!important;padding:0!important;margin:0!important;
+ pointer-events:none;user-select:none;filter:none!important;mask:none!important;
+}
+[data-frame-opaque="true"]>.tp-avatar-frame-art{z-index:0}
+/* Restore the original desktop calling-card footprint: 65px high,
+   34px avatar column, 31px photo and 8px padding. Frame artwork is an
+   absolute overlay within that footprint, never a new grid sizing item.
+   This applies with or without equipped cosmetics, including winter art. */
+.sidebar .tp-profile-calling-card{
+ box-sizing:border-box!important;width:100%;max-width:100%;min-width:0;
+ height:65px!important;min-height:65px!important;max-height:65px!important;
+ grid-template-columns:minmax(0,1fr) 34px!important;
+ grid-template-rows:minmax(0,1fr);align-items:center;gap:6px!important;padding:8px!important;
+}
+.sidebar .tp-profile-calling-card .tp-profile-info{
+ min-width:0;max-width:none;width:100%;padding-right:4px;
+ align-self:center;gap:2px;overflow:hidden;
+}
+/* Long titles must not inflate or squeeze the compact card. Their full
+   text remains equipped and visible in the expanded profile. */
+.sidebar .tp-profile-calling-card .tp-calling-title{display:none!important}
+.sidebar .tp-profile-calling-card :is([data-profile-name],[data-profile-level],.tp-equipped-showcase){
+ display:block;min-width:0;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.sidebar .tp-profile-calling-card [data-profile-level]{line-height:1.15}
+.sidebar .tp-profile-calling-card .tp-equipped-showcase{line-height:1.15}
+.sidebar .tp-profile-calling-card .tp-bp-showcase-art{width:13px;height:13px;vertical-align:middle}
+.sidebar .tp-profile-calling-card [data-profile-picture]{
+ width:31px!important;height:31px!important;min-width:31px!important;justify-self:center;align-self:center;
+}
+.sidebar .tp-profile-calling-card [data-profile-picture][data-frame-art="true"]>:is(.tp-avatar-photo,.tp-avatar-initials){
+ width:100%;height:100%;max-width:100%;max-height:100%;
+}
+.sidebar .tp-profile-calling-card [data-profile-picture]>.tp-avatar-frame-art{
+ inset:50% auto auto 50%!important;transform:translate(-50%,-50%);
+ width:44px!important;height:44px!important;
+}
+.tp-profile-mobile .tp-profile-calling-card:has([data-profile-picture][data-frame-art="true"]){
+ grid-template-columns:minmax(0,1fr) 76px!important;min-height:92px;column-gap:8px;
+}
+.tp-profile-mobile .tp-profile-calling-card [data-profile-picture][data-frame-art="true"]{
+ width:76px!important;height:76px!important;min-width:76px!important;
+}
+.tp-member-avatar[data-frame-art="true"]{width:38px;height:38px;flex:0 0 38px}
+.tp-ticket-event .tp-member-avatar[data-frame-art="true"]{width:34px;height:34px;flex-basis:34px}
+.tp-admin-member .tp-member-avatar[data-frame-art="true"],
+.tp-colleague-showcase .tp-member-avatar[data-frame-art="true"]{width:46px;height:46px;flex-basis:46px}
+.tp-colleague-card-row>.tp-member-avatar[data-frame-art="true"]{width:54px;height:54px;min-width:54px;flex:none}
+.tp-member-label:has(>[data-frame-art="true"]){gap:8px}
+.tp-card-full-art .tp-card-large-avatar[data-frame-art="true"]{
+ width:clamp(84px,14vw,154px);height:clamp(84px,14vw,154px);min-width:clamp(84px,14vw,154px);
+}
+#tp-avatar-dialog .tp-avatar-preview[data-frame-art="true"]{width:136px;height:136px;margin:12px auto}
+.tp-studio-avatar[data-frame-art="true"]{width:96px;height:96px;min-width:96px}
+@media(max-width:600px){
+ .tp-card-full-art .tp-card-large-avatar[data-frame-art="true"]{width:88px;height:88px;min-width:88px}
+}
+button.tp-profile-picture:focus-visible::before{
+ content:"";position:absolute;inset:1px;z-index:3;pointer-events:none;
+ border:1px dashed var(--season-ui-text,#fff);border-radius:3px;
+}

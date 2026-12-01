@@ -1,3 +1,4 @@
+import {setAvatarFrame} from "./avatar-render.js";
 import {rewardArtPath,rewardArtwork,artSource,isWinterCallingCard} from "./bp-art.js";
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const slots={banner:"Visitenkarte",title:"Titel",showcase:"Trophäe",frame:"Profilbildrahmen"};
@@ -32,11 +33,16 @@ export function callingCardMarkup(name="Mein Profil",active={}){
  return '<div class="tp-calling-card tp-premium-card'+(isWinterCallingCard(src,banner)?' tp-winter-card':'')+'" data-card-art="'+callingCardArt(banner?.season_id>1?0:banner?.level)+'"'+(src?' style="--card-art:url(&quot;'+esc(src)+'&quot;)"':'')+' data-card-frame="'+profileFrameLevel(active)+'"><div class="tp-calling-text"><strong>'+esc(name||"Mein Profil")+'</strong>'+(title?'<span class="tp-calling-title">['+esc(title.name)+']</span>':'')+'</div>'+'</div>';
 }
 export function profileFrameLevel(active){return (active?.frame?.season_id>1||customArt(active?.frame))?31:[5,10,17,20,26,27].includes(active?.frame?.level)?active.frame.level:0;}
-export function applyFrameArt(node,active){const src=customArt(active?.frame);if(src)node.style.setProperty('--bp-frame-art','url("'+src+'")');else node.style.removeProperty('--bp-frame-art');}
+// One frame renderer for own profile, member labels, large card and Studio preview.
+export function applyFrameArt(node,active){
+ const level=profileFrameLevel(active),reward=active?.frame;
+ const source=level?artSource(reward):null;
+ setAvatarFrame(node,source,level);
+}
 export function applyEquipment(doc,rows){
  const active=equippedRewards(rows),body=doc.body;
  const frame=profileFrameLevel(active);
- for(const node of doc.querySelectorAll("[data-profile-picture],#tp-avatar-preview")){if(frame)node.dataset.memberFrame=String(frame);else delete node.dataset.memberFrame;applyFrameArt(node,active);}
+ for(const node of doc.querySelectorAll("[data-profile-picture],#tp-avatar-preview"))applyFrameArt(node,active);
  for(const slot of ["frame","background","effect","color","theme","comment","menu","master"]){delete body.dataset["bp"+slot[0].toUpperCase()+slot.slice(1)];}
  for(const el of doc.querySelectorAll(".tp-user-profile")){
   el.querySelector(".tp-equipped-cosmetics")?.remove();

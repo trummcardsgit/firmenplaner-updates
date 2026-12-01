@@ -8,6 +8,8 @@
   } catch {}
 
   if (topLevel) {
+    // Paint a neutral startup screen instead of the previous/default theme.
+    root.setAttribute("data-startup-pending", "");
     root.removeAttribute("hidden");
     return;
   }

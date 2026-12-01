@@ -1,3 +1,4 @@
+import {paintAvatarPhoto} from "./avatar-render.js";
 import {callingCardMarkup,equippedRewards,profileFrameLevel,applyFrameArt} from "./bp-inventory.js";
 import {validAvatar} from "./profile-avatar.js";
 import {playerRank} from "./game-progression.js";
@@ -24,10 +25,8 @@ export function createCardViewer({document,db,userId,staging=false,editAvatar=()
  let people=new Map(),mode="own",selected=null,uid=null,epoch=0,avatarCache=new Map(),loading=false,error=false,search="";
  function current(e,u){return epoch===e&&uid===u&&userId()===u&&dialog.open;}
  function paintAvatar(node,p,src){
-  node.replaceChildren();
   if(p.demo)src="./icons/profile-card-demo.svg";
-  if(src){const img=document.createElement("img");img.src=src;img.alt="Profilbild von "+p.name;img.onerror=()=>{if(node.contains(img))node.textContent=initials(p.name)};node.append(img);}
-  else node.textContent=initials(p.name);
+  paintAvatarPhoto(node,src,initials(p.name),{alt:"Profilbild von "+p.name});
  }
  async function loadAvatar(p,node){
   if(p.demo){paintAvatar(node,p,null);return;}
@@ -42,7 +41,7 @@ export function createCardViewer({document,db,userId,staging=false,editAvatar=()
   const card=body.querySelector(".tp-card-full-art .tp-calling-card"),text=card.querySelector(".tp-calling-text"),avatar=document.createElement("span");
   avatar.className="tp-card-large-avatar tp-profile-picture";
   avatar.setAttribute("role","img");avatar.setAttribute("aria-label","Profilbild von "+p.name);
-  const frame=profileFrameLevel(active);if(frame)avatar.dataset.memberFrame=String(frame);applyFrameArt(avatar,active);
+  applyFrameArt(avatar,active);
   card.prepend(avatar);const level=document.createElement("span");level.className="tp-card-level";level.textContent=rankLabel(p.rank);text.append(level);
   if(active.showcase){const trophy=document.createElement("span");trophy.className="tp-card-inline-trophy";trophy.innerHTML=rewardArtwork(active.showcase,"tp-card-trophy-art")+escape(active.showcase.name);text.append(trophy);}
   paintAvatar(avatar,p,null);void loadAvatar(p,avatar);

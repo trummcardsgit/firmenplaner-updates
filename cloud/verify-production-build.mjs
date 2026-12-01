@@ -32,4 +32,19 @@ if(!ico||!html.includes('href="'+ico+'"'))throw Error('Missing Windows ICO fallb
 const icoBytes=fs.readFileSync(path.join(root,ico));if(icoBytes.readUInt16LE(0)!==0||icoBytes.readUInt16LE(2)!==1||icoBytes.readUInt16LE(4)<4)throw Error('Invalid Windows ICO');
 console.log('Verified new Windows taskbar icon URLs, ICO sizes and unchanged application identity');
 
+// Match the exact release files used by installed production PWAs.
+const release=JSON.parse(fs.readFileSync(path.join(root,'release.json'),'utf8'));
+const version=sw.match(/const CACHE=CACHE_PREFIX\+"v(\d+\.\d+\.\d+)/)?.[1];
+if(!version||release.version!==version)throw Error('Production release version mismatch');
+const prefix='rht-v'+version.replaceAll('.','')+'-';
+if(release.entry!==prefix+'app.js'||release.frameCss!==prefix+'avatar-frames.css')throw Error('Incorrect versioned release assets');
+if(!html.includes('name="rhtflow-version" content="'+version+'"')||!html.includes('RHTFLOW '+version))throw Error('Missing production release label');
+for(const asset of [release.entry,release.frameCss,prefix+'startup-screen.js',prefix+'pwa-update.js',prefix+'config.js',prefix+'frame-guard.js',prefix+'bp-inventory.js']){
+ if(!files.includes('./'+asset)||!fs.existsSync(path.join(root,asset)))throw Error('Missing versioned release file '+asset);
+}
+if(!html.includes('src="./'+release.entry+'"')||!html.includes('src="./'+prefix+'startup-screen.js"')||!html.includes('src="./'+prefix+'pwa-update.js"'))throw Error('Production still loads stale modules');
+if(fs.readFileSync(path.join(root,prefix+'config.js'),'utf8')!==cfg)throw Error('Versioned config differs from production config');
+if(html.includes('TESTVERSION')||html.includes('RHTFLOW TEST')||html.includes('cpycfxolqpidfjbhhsmr.supabase.co'))throw Error('Test HTML in production');
+if(!fs.readFileSync(path.join(root,release.entry),'utf8').includes('./'+prefix+'bp-inventory.js'))throw Error('Unversioned production import');
+console.log('Verified production release '+version+', isolated install identity and versioned cache assets');
 verifyVendor(root);

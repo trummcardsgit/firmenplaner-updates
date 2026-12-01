@@ -1,3 +1,4 @@
+import {paintAvatarPhoto} from "./avatar-render.js";
 import {playerRank} from "./game-progression.js";
 export const AVATAR_MAX=96000;
 export function validAvatar(value){return typeof value==="string"&&value.length<=AVATAR_MAX&&/^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]*={0,2}$/.test(value)?value:null;}
@@ -28,9 +29,7 @@ export function createProfile({document,db,userId,info,notice,onAvatarChange=()=
  const el=id=>document.getElementById(id),dialog=el("tp-avatar-dialog"),input=el("tp-avatar-file"),msg=el("tp-avatar-message"),preview=el("tp-avatar-preview"),save=el("tp-avatar-save"),remove=el("tp-avatar-remove");
  let avatar=null,draft=null,epoch=0,revision=0,busy=false,ready=false,reading=0;
  function paint(node,value,initials){
-  node.replaceChildren();
-  const src=validAvatar(value);
-  if(src){const img=document.createElement("img");img.alt="";img.src=src;img.onerror=()=>{if(node.contains(img))node.textContent=initials;};node.append(img);}else node.textContent=initials;
+  paintAvatarPhoto(node,validAvatar(value),initials);
  }
  function render(){
   const p=info();
@@ -80,7 +79,7 @@ export function createProfile({document,db,userId,info,notice,onAvatarChange=()=
  remove.onclick=()=>{if(!busy&&ready&&avatar&&globalThis.confirm("Profilbild entfernen?"))persist(null);};
  el("tp-avatar-cancel").onclick=()=>{if(!busy)dialog.close();};
  dialog.addEventListener("cancel",e=>{if(busy)e.preventDefault();});
- dialog.addEventListener("close",()=>{draft=null;input.value="";preview.replaceChildren();msg.textContent="";});
+ dialog.addEventListener("close",()=>{draft=null;input.value="";paintAvatarPhoto(preview,null,"");msg.textContent="";});
  return {render,reset,load,open};
 }
 
@@ -98,8 +97,7 @@ export function createMemberAvatars({document,db,userId}){
  const nodes=()=>[...document.querySelectorAll("[data-member-avatar]")];
  function paint(node,value){
   if(painted.has(node)&&painted.get(node)===value)return;
-  painted.set(node,value);node.textContent=node.dataset.initials||"?";
-  if(value){const img=document.createElement("img");img.alt="";img.loading="lazy";img.src=value;img.onerror=()=>{if(node.contains(img))node.textContent=node.dataset.initials||"?";};node.replaceChildren(img);}
+  painted.set(node,value);paintAvatarPhoto(node,value,node.dataset.initials||"?",{lazy:true});
  }
  function schedule(){if(scheduled)return;scheduled=true;queueMicrotask(()=>{scheduled=false;void sync();});}
  async function sync(){

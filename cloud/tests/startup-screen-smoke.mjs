@@ -1,0 +1,32 @@
+import assert from "node:assert/strict";
+import {JSDOM} from "jsdom";
+import {createStartupScreen,preloadSeasonArtwork} from "../public/startup-screen.js";
+const markup='<html data-startup-pending><body><div id="tp-startup-screen"><p id="tp-startup-status"></p><button id="tp-startup-retry" hidden></button><button id="tp-startup-default" hidden></button></div></body></html>';
+const dom=new JSDOM(markup),doc=dom.window.document;
+const gate=createStartupScreen(dom.window);
+assert.equal(gate.pending,true);
+let done;gate.waitForView(new Promise(r=>done=r));
+gate.markSessionReady();gate.markThemeReady();
+assert.equal(gate.pending,true,"First view must be ready before revealing the themed app");
+done();await Promise.resolve();
+assert.equal(gate.pending,false);assert.equal(doc.documentElement.hasAttribute("data-startup-pending"),false);
+assert.equal(doc.getElementById("tp-startup-screen").hidden,true);
+gate.markThemeFailed();assert.equal(gate.pending,false,"A running app must never return to splash");
+const errorDom=new JSDOM(markup),errorDoc=errorDom.window.document,failed=createStartupScreen(errorDom.window);
+failed.markThemeFailed();assert.equal(errorDoc.getElementById("tp-startup-retry").hidden,false);
+assert.equal(errorDoc.getElementById("tp-startup-default").hidden,true,"Do not skip session check");
+failed.markSessionReady();assert.equal(errorDoc.getElementById("tp-startup-default").hidden,false);
+assert.equal(failed.pending,true,"No automatic flash of the default design on network error");
+errorDoc.getElementById("tp-startup-default").click();assert.equal(failed.pending,false);
+const logoutDom=new JSDOM(markup),logout=createStartupScreen(logoutDom.window);
+logout.waitForView(new Promise(()=>{}));logout.markSessionReady();logout.markThemeReady();assert.equal(logout.pending,true);
+logout.clearView();assert.equal(logout.pending,false,"A login screen must not depend on an obsolete signed-in view");
+const decoded=[];class FakeImage{decode(){decoded.push(this.src);return Promise.resolve();}}
+await preloadSeasonArtwork({assets:{logo:"one",background:"two",dashboard:"one"}},{Image:FakeImage,setTimeout,clearTimeout});
+assert.deepEqual(decoded,["one","two"]);
+const slowDom=new JSDOM(markup),slow=createStartupScreen(slowDom.window,5);
+slow.markSessionReady();slow.markThemeReady();slow.waitForView(new Promise(()=>{}));
+// A ready gate cannot be re-armed by later loads.
+assert.equal(slow.pending,false);
+dom.window.close();errorDom.window.close();logoutDom.window.close();slowDom.window.close();
+console.log("Startup gate: theme/auth/first-view coordination, explicit error fallback, logout, deduplicated artwork decoding and no later splash");

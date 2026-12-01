@@ -1,3 +1,4 @@
+import {startupScreen,preloadSeasonArtwork} from "./startup-screen.js";
 import {installCompanySearch} from "./company-search.js";
 import {createProfile,profileInfo,memberLabel,createMemberAvatars} from "./profile-avatar.js";
 import {normalizeMenu,applyMenu,createMenuEditor,allowedMenu,bindMenuGroups,resetMenuGroups} from "./menu-preferences.js";
@@ -89,6 +90,7 @@ const cfg=window.TRUMMPLANER_CONFIG||{};
 if(!cfg.supabaseUrl||!cfg.supabasePublishableKey||(cfg.staging&&cfg.supabaseUrl.includes("ilmwoapvcluoravpsrjv"))){
  document.getElementById("setup-warning")?.classList.remove("hidden");
  document.querySelectorAll("#auth-form input,#auth-form button").forEach(el=>el.disabled=true);
+ startupScreen?.markThemeReady();startupScreen?.markSessionReady();
  throw new Error("Supabase connection is not configured for this build");
 }
 const projectRef=new URL(cfg.supabaseUrl).hostname.split(".")[0];
@@ -124,10 +126,17 @@ const state={user:null,companies:[],entries:[],view:"dashboard",search:"",filter
 async function refreshSeason(){
  const request=++seasonRequest;
  try{const {data,error}=await db.rpc("tp_season_branding",{p_revision:seasonRevision});if(request!==seasonRequest)return;if(error)throw error;
- if(!data?.unchanged){seasonDesign=cleanDesign(data?.design);seasonRevision=String(data?.revision||"default");}
+ if(!data?.unchanged){
+  const nextDesign=cleanDesign(data?.design),nextRevision=String(data?.revision||"default");
+  // Decode current artwork before first paint, preserving revision ordering.
+  if(startupScreen?.pending&&!startupScreen.themeReady)await preloadSeasonArtwork(nextDesign);
+  if(request!==seasonRequest)return;
+  seasonDesign=nextDesign;seasonRevision=nextRevision;
+ }
  applySeasonDesign(document,seasonDesign,state.view);
+ startupScreen?.markThemeReady();
  if(seasonRevision!==seasonPwaRevision){const revision=seasonRevision,design=seasonDesign;seasonPwaQueue=seasonPwaQueue.catch(()=>{}).then(async()=>{if(revision!==seasonRevision)return;await syncSeasonPwa(design,revision,!!cfg.staging);if(revision===seasonRevision)seasonPwaRevision=revision;});await seasonPwaQueue;}
- }catch(e){console.warn("Season-Design",e);}
+ }catch(e){if(request===seasonRequest)startupScreen?.markThemeFailed();console.warn("Season-Design",e);}
 }
 const seasonAdmin=createSeasonAdmin({document,db,userId:()=>state.user?.id,isAdmin:()=>state.isAdmin,notice,fail,onChange:refreshSeason});
 let prestigeState={revision:null,icons:{}},prestigeRequest=0;
@@ -260,7 +269,7 @@ async function load(){
  if(state.user?.id!==loadingUser)return;
  render();memberAvatars.refresh();
 }
-function showApp(user){if(state.user?.id!==user?.id){$("content").replaceChildren();state.view="dashboard";state.search="";state.filter="all";state.isAdmin=false;state.entries=[];state.companies=[];state.solutions=[];state.members=[];state.invites=[];state.inviteLink=null;state.gameProfile=null;state.gameEvents=[];state.ticketAwards=[];ticketAchievementItems=null;state.closedTickets=0;state.pushSubs=[];document.querySelectorAll('[data-view="admin"]').forEach(b=>b.hidden=true);ticketCenter.reset();challengeRequest++;battlePass=null;challengeReady=false;inventory=[];inventoryReady=false;inventoryBusy=false;inventoryCategory="auto";inventorySeason="all";testArt=null;testArtLoaded=false;testArtBusy=false;applyPremiumArt(document,null);applyEquipment(document,[]);adminCenter.reset();seasonAdmin.reset();bpSeasonAdmin.reset();prestigeAdmin.reset();prestigeRequest++;prestigeState={revision:null,icons:{}};resetShowcases();menuEditor.reset();cardViewer.reset();profile.reset();memberAvatars.reset();memberCosmetics.reset();profileRankReady=false;menuRevision++;menuPrefs=normalizeMenu();menuReady=false;resetMenuGroups(document);applyMenu(document,menuPrefs,false,"dashboard");trophyItems=[];trophyError=false;trophyFilter="all";trophyCategory="all";document.getElementById("tp-trophy-popup")?.remove()}state.user=user||null;readTrophyPrefs();$("auth").classList.toggle("hidden",!!user);$("app").classList.toggle("hidden",!user);if(user){profile.render();load().catch(fail);}else{state.companies=[];state.entries=[];state.isAdmin=false;state.invites=[];state.inviteLink=null;state.solutions=[];state.members=[];state.ticketAwards=[];ticketAchievementItems=null;state.closedTickets=0;state.pushSubs=[];state.gameProfile=null;state.gameEvents=[];}}
+function showApp(user){if(state.user?.id!==user?.id){$("content").replaceChildren();state.view="dashboard";state.search="";state.filter="all";state.isAdmin=false;state.entries=[];state.companies=[];state.solutions=[];state.members=[];state.invites=[];state.inviteLink=null;state.gameProfile=null;state.gameEvents=[];state.ticketAwards=[];ticketAchievementItems=null;state.closedTickets=0;state.pushSubs=[];document.querySelectorAll('[data-view="admin"]').forEach(b=>b.hidden=true);ticketCenter.reset();challengeRequest++;battlePass=null;challengeReady=false;inventory=[];inventoryReady=false;inventoryBusy=false;inventoryCategory="auto";inventorySeason="all";testArt=null;testArtLoaded=false;testArtBusy=false;applyPremiumArt(document,null);applyEquipment(document,[]);adminCenter.reset();seasonAdmin.reset();bpSeasonAdmin.reset();prestigeAdmin.reset();prestigeRequest++;prestigeState={revision:null,icons:{}};resetShowcases();menuEditor.reset();cardViewer.reset();profile.reset();memberAvatars.reset();memberCosmetics.reset();profileRankReady=false;menuRevision++;menuPrefs=normalizeMenu();menuReady=false;resetMenuGroups(document);applyMenu(document,menuPrefs,false,"dashboard");trophyItems=[];trophyError=false;trophyFilter="all";trophyCategory="all";document.getElementById("tp-trophy-popup")?.remove()}state.user=user||null;readTrophyPrefs();$("auth").classList.toggle("hidden",!!user);$("app").classList.toggle("hidden",!user);if(user){profile.render();const initialLoad=load().catch(fail);startupScreen?.waitForView(initialLoad);}else{startupScreen?.clearView();state.companies=[];state.entries=[];state.isAdmin=false;state.invites=[];state.inviteLink=null;state.solutions=[];state.members=[];state.ticketAwards=[];ticketAchievementItems=null;state.closedTickets=0;state.pushSubs=[];state.gameProfile=null;state.gameEvents=[];}}
 async function login(){
  const emailField=$("login-email"),passwordField=$("login-password");
  if(!emailField.reportValidity()||!passwordField.reportValidity())return;
@@ -790,13 +799,13 @@ db.auth.onAuthStateChange((event,session)=>{
 features.init();
 installDictation(document,window);
 window.addEventListener("tp-refresh-view",()=>render());
-checkMfaAccess();
+checkMfaAccess().finally(()=>startupScreen?.markSessionReady());
 setInterval(()=>{if(state.user&&!document.hidden)checkMfaAccess();},30000);
 document.addEventListener("visibilitychange",()=>{if(!document.hidden&&state.user)checkMfaAccess();});
 refreshSeason();
 setInterval(()=>{if(!document.hidden&&navigator.onLine)refreshSeason();},90000);
 document.addEventListener("visibilitychange",()=>{if(!document.hidden&&navigator.onLine)refreshSeason();});
 window.addEventListener("online",refreshSeason);
-if("serviceWorker" in navigator)navigator.serviceWorker.register("./sw.js",{scope:"./",updateViaCache:"none"}).then(()=>{navigator.serviceWorker.addEventListener("controllerchange",()=>{seasonPwaRevision="";refreshSeason();});}).catch(console.warn);
+if("serviceWorker" in navigator)navigator.serviceWorker.addEventListener("controllerchange",()=>{seasonPwaRevision="";refreshSeason();});
 
 installCompanySearch(document);
