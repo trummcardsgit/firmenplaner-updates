@@ -797,6 +797,6 @@ refreshSeason();
 setInterval(()=>{if(!document.hidden&&navigator.onLine)refreshSeason();},90000);
 document.addEventListener("visibilitychange",()=>{if(!document.hidden&&navigator.onLine)refreshSeason();});
 window.addEventListener("online",refreshSeason);
-if("serviceWorker" in navigator)navigator.serviceWorker.register("./sw.js",{scope:"./",updateViaCache:"none"}).then(()=>{navigator.serviceWorker.addEventListener("controllerchange",()=>{seasonPwaRevision="";refreshSeason();});}).catch(console.warn);
+if("serviceWorker" in navigator)navigator.serviceWorker.addEventListener("controllerchange",()=>{seasonPwaRevision="";refreshSeason();});
 
 installCompanySearch(document);

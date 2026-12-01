@@ -26,7 +26,7 @@ const prefix="rht-v"+version.replaceAll(".","")+"-";
 const versioned=new Set(readdirSync(out).filter(f=>/\.(?:js|css)$/.test(f)&&f!=="sw.js"&&!f.startsWith("rht-v")));
 const rewrite=text=>text.replace(/(["'])\.\/([a-z0-9][a-z0-9.-]*\.(?:js|css))\1/gi,(all,q,file)=>versioned.has(file)?q+"./"+prefix+file+q:all);
 for(const file of versioned){const original=readFileSync(out+"/"+file,"utf8");writeFileSync(out+"/"+prefix+file,file.endsWith(".js")?rewrite(original):original);}
-html=rewrite(html).replace("<title>RHTFLOW 2.0 – TEST</title>","<title>RHTFLOW TEST "+version+"</title>").replace('<div class="eyebrow">RHTFLOW 2.1</div>','<div class="eyebrow">RHTFLOW TEST '+version+'</div>').replace("TESTVERSION – keine produktiven Daten verwenden.","TESTVERSION "+version+" – keine produktiven Daten verwenden.");
+html=rewrite(html).replace(/(<meta name="rhtflow-version" content=")[^"]+(")/,(_,a,b)=>a+version+b).replace("<title>RHTFLOW 2.0 – TEST</title>","<title>RHTFLOW TEST "+version+"</title>").replace('<div class="eyebrow">RHTFLOW 2.1</div>','<div class="eyebrow">RHTFLOW TEST '+version+'</div>').replace("TESTVERSION – keine produktiven Daten verwenden.","TESTVERSION "+version+" – keine produktiven Daten verwenden.");
 writeFileSync(out+"/index.html",html);
 worker=worker.replace("const ASSETS=[","const ASSETS=["+[...versioned].map(f=>JSON.stringify("./"+prefix+f)).join(",")+",");
 writeFileSync(out+"/release.json",JSON.stringify({version,entry:prefix+"app.js",frameCss:prefix+"avatar-frames.css"}));
