@@ -112,25 +112,45 @@ export async function convertSeasonImage(file,key){
 }
 const today=()=>{const p=Object.fromEntries(new Intl.DateTimeFormat("en",{timeZone:"Europe/Vienna",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date()).map(x=>[x.type,x.value]));return p.year+"-"+p.month+"-"+p.day;};
 const endMonth=d=>{const x=new Date(d+"T12:00:00Z");x.setUTCDate(x.getUTCDate()+30);return x.toISOString().slice(0,10);};
-export function seasonAdminMarkup(rows,draft=null,busy=false,backgrounds={}){
+export function seasonAdminMarkup(rows,draft=null,busy=false,backgrounds={},usage=null){
  const art=seasonDisplayAssets(cleanDesign(draft)?.assets||{},backgrounds);
+ const size=n=>(Math.max(0,Number(n)||0)/1000000).toLocaleString("de-AT",{maximumFractionDigits:2})+" MB";
+ const storageInfo=usage?'<div class="tp-season-storage-status" role="status"><span>Hintergrundspeicher: <b>'+size(usage.bytes)+'</b> · '+(Number(usage.files)||0)+' Dateien · '+(Number(usage.reclaimable)||0)+' nicht mehr benötigt</span><button type="button" class="subtle" data-season-cleanup>Speicher aufräumen</button></div>':'';
+ const both=draft&&backgroundKeys.some(k=>draft.assets[k])?'<button type="button" class="danger" data-season-delete-background="both">Beide Hintergründe löschen</button>':'';
  const list=rows.map(r=>'<div class="tp-season-row"><div><b>'+esc(r.name)+'</b><small>'+esc(r.starts)+' bis '+esc(r.ends)+' (Ende exklusiv) · '+(r.published?"Veröffentlicht":"Entwurf")+'</small></div><button type="button" data-season-edit="'+Number(r.id)+'">Bearbeiten</button>'+(r.published?'<button type="button" data-season-disable="'+Number(r.id)+'">Deaktivieren</button>':'')+'</div>').join("");
- const editor=draft?'<form id="tp-season-form"><h3>'+esc(draft.id?"Design bearbeiten":"Neue Season")+'</h3><label>Name<input name="name" required maxlength="80" value="'+esc(draft.name)+'"></label><div class="tp-season-dates"><label>Start<input type="date" name="starts" required value="'+esc(draft.starts)+'"></label><label>Ende (00:00 Uhr)<input type="date" name="ends" required value="'+esc(draft.ends)+'"></label></div>'+paletteEditorMarkup(draft.palette)+'<h3>Grafiken</h3><p>Fehlende Grafiken verwenden das Originaldesign. Oberflächen- und Battle-Pass-Hintergründe: statische oder animierte WebP-Dateien bis 5 MB, separat im Dateispeicher. Animation, Einzelbilder, Dauer und Schleife bleiben unverändert. Andere statische Bilder werden bei Bedarf in WebP umgewandelt. Keine externen URLs.</p><div class="tp-season-assets">'+Object.entries(assetLabels).map(([k,label])=>'<div><b>'+esc(label)+'</b><div class="tp-season-thumb" data-season-thumb="'+k+'">'+(art[k]?'<img alt="" src="'+esc(art[k])+'">':draft.assets[k]?'Vorschau nicht verfügbar':'Standard')+'</div>'+(backgroundKey(k)?'<small>Hintergrund: max. 5 MB, Full HD (1920 × 1080, auch Hochformat), 600 Einzelbilder.</small>'+backgroundInfoMarkup(draft.assets[k],backgrounds[k]?.info):'')+'<input type="file" data-season-file="'+k+'" accept="image/png,image/jpeg,image/webp,image/avif" aria-label="'+esc(label)+'"><button type="button" data-season-clear="'+k+'">Standard verwenden</button></div>').join("")+'</div><label class="tp-ticket-check"><input type="checkbox" name="published"'+(draft.published?" checked":"")+'> Veröffentlichung für Zeitraum freigeben</label><div class="tp-season-actions"><button type="submit" class="primary">Speichern</button><button type="button" data-season-now>Jetzt aktivieren</button><button type="button" data-season-cancel>Abbrechen</button></div></form>':"";
- return '<div class="tp-ticket-panel"><h2>Season-Verwaltung</h2><p>Designwechsel automatisch um 00:00 Uhr (Österreich). Bei Überschneidungen gilt der neueste Start, danach die zuletzt gespeicherte Version. Ohne aktive Season gilt Vice City. Battle-Pass-XP und Belohnungen bleiben unverändert.</p><button type="button" data-season-new>+ Neue Season</button>'+list+editor+(busy?'<p>Wird verarbeitet …</p>':'')+'</div>';
+ const editor=draft?'<form id="tp-season-form"><h3>'+esc(draft.id?"Design bearbeiten":"Neue Season")+'</h3><label>Name<input name="name" required maxlength="80" value="'+esc(draft.name)+'"></label><div class="tp-season-dates"><label>Start<input type="date" name="starts" required value="'+esc(draft.starts)+'"></label><label>Ende (00:00 Uhr)<input type="date" name="ends" required value="'+esc(draft.ends)+'"></label></div>'+paletteEditorMarkup(draft.palette)+'<h3>Grafiken</h3><p>Fehlende Grafiken verwenden das Originaldesign. Oberflächen- und Battle-Pass-Hintergründe: statische oder animierte WebP-Dateien bis 5 MB, separat im Dateispeicher. Animation, Einzelbilder, Dauer und Schleife bleiben unverändert. Andere statische Bilder werden bei Bedarf in WebP umgewandelt. Keine externen URLs.</p><div class="tp-season-assets">'+Object.entries(assetLabels).map(([k,label])=>'<div><b>'+esc(label)+'</b><div class="tp-season-thumb" data-season-thumb="'+k+'">'+(art[k]?'<img alt="" src="'+esc(art[k])+'">':draft.assets[k]?'Vorschau nicht verfügbar':'Standard')+'</div>'+(backgroundKey(k)?'<small>Hintergrund: max. 5 MB, Full HD (1920 × 1080, auch Hochformat), 600 Einzelbilder.</small>'+backgroundInfoMarkup(draft.assets[k],backgrounds[k]?.info):'')+'<input type="file" data-season-file="'+k+'" accept="image/png,image/jpeg,image/webp,image/avif" aria-label="'+esc(label)+'">'+(backgroundKey(k)?(draft.assets[k]?'<button type="button" class="danger" data-season-delete-background="'+k+'">Hintergrund dauerhaft löschen</button>':''):'<button type="button" data-season-clear="'+k+'">Standard verwenden</button>')+'</div>').join("")+'</div>'+both+'<label class="tp-ticket-check"><input type="checkbox" name="published"'+(draft.published?" checked":"")+'> Veröffentlichung für Zeitraum freigeben</label><div class="tp-season-actions"><button type="submit" class="primary">Speichern</button><button type="button" data-season-now>Jetzt aktivieren</button><button type="button" data-season-cancel>Abbrechen</button></div></form>':"";
+ return '<div class="tp-ticket-panel"><h2>Season-Verwaltung</h2><p>Designwechsel automatisch um 00:00 Uhr (Österreich). Bei Überschneidungen gilt der neueste Start, danach die zuletzt gespeicherte Version. Ohne aktive Season gilt Vice City. Battle-Pass-XP und Belohnungen bleiben unverändert.</p><button type="button" data-season-new>+ Neue Season</button>'+storageInfo+list+editor+(busy?'<p>Wird verarbeitet …</p>':'')+'</div>';
 }
 export function createSeasonAdmin({document,db,userId,isAdmin,notice,fail,onChange}){
- let rows=[],draft=null,busy=false,epoch=0,previewView="dashboard",previewDevice="desktop",backgrounds={},originalAssets={};
+ let rows=[],draft=null,busy=false,epoch=0,previewView="dashboard",previewDevice="desktop",backgrounds={},originalAssets={},usage=null;
  const root=()=>document.getElementById("tp-season-admin");
  const rpc=async(action,id=null,rev=null,payload=null)=>{const {data,error}=await db.rpc("tp_admin_season_design",{p_action:action,p_id:id,p_revision:rev,p_payload:payload});if(error)throw error;return data;};
  function clearDraft(){disposeSeasonBackgrounds(backgrounds);backgrounds={};originalAssets={};draft=null;}
- function reset(){epoch++;rows=[];clearDraft();busy=false;}
- async function cleanup(paths=[]){if(!db.storage)return;try{const old=await rpc("background_cleanup");await removeSeasonBackgrounds(db,[...paths,...(Array.isArray(old)?old:[])]);}catch(err){console.warn("Season-Hintergründe aufräumen",err);}}
- const page=()=>'<section id="tp-season-admin">'+seasonAdminMarkup(rows,draft,busy,backgrounds)+'</section>';
+ function reset(){epoch++;rows=[];clearDraft();usage=null;busy=false;}
+ async function refreshUsage(){if(!db.storage)return;const u=userId(),e=epoch;try{const next=await rpc("background_usage");if(current(u,e)&&next&&typeof next==="object")usage=next;}catch(err){console.warn("Hintergrundspeicher",err);}}
+ async function cleanup(paths=[]){
+  if(!db.storage)return {removed:0,remaining:0};
+  const u=userId(),e=epoch,old=await rpc("background_cleanup");
+  if(!current(u,e))return {removed:0,remaining:0};
+  const removed=await removeSeasonBackgrounds(db,[...paths,...(Array.isArray(old)?old:[])]);
+  await refreshUsage();
+  return {removed:removed.length,remaining:Number(usage?.reclaimable)||0};
+ }
+ async function automaticCleanup(paths=[]){try{await cleanup(paths);}catch(err){console.warn("Season-Hintergründe aufräumen",err);await refreshUsage();}}
+ const page=()=>'<section id="tp-season-admin">'+seasonAdminMarkup(rows,draft,busy,backgrounds,usage)+'</section>';
  const current=(u,e)=>u===userId()&&e===epoch&&isAdmin();
  function preview(){renderThemePreview(document.getElementById("tp-season-preview"),draft?{...draft,assets:seasonDisplayAssets(draft.assets,backgrounds)}:null,previewView,previewDevice);}
  function fields(){const form=document.getElementById("tp-season-form");if(!form||!draft)return;for(const k of ["name","starts","ends"])draft[k]=form.elements[k].value;draft.published=form.elements.published.checked;for(const x of form.querySelectorAll("[data-season-color]"))draft.palette[x.dataset.seasonColor]=x.value;}
- function draw(){const el=root();if(!el||!isAdmin())return;el.innerHTML=seasonAdminMarkup(rows,draft,busy,backgrounds);el.querySelectorAll("button,input,textarea").forEach(x=>x.disabled=busy);preview();
+ function draw(){const el=root();if(!el||!isAdmin())return;el.innerHTML=seasonAdminMarkup(rows,draft,busy,backgrounds,usage);el.querySelectorAll("button,input,textarea").forEach(x=>x.disabled=busy);preview();
  el.onclick=async ev=>{const b=ev.target.closest("button");if(!b||busy||!isAdmin())return;
+ if(b.hasAttribute("data-season-delete-background")){await deleteBackground(b.dataset.seasonDeleteBackground);return;}
+ if(b.hasAttribute("data-season-cleanup")){
+  if(!document.defaultView.confirm("Nicht mehr verwendete Hintergrunddateien dauerhaft aus dem Speicher entfernen?"))return;
+  const u=userId(),e=epoch;fields();busy=true;draw();
+  try{const result=await cleanup();if(current(u,e))notice(result.removed+" Hintergrunddatei(en) gelöscht."+(result.remaining?" Weitere Dateien können erneut aufgeräumt werden.":" Keine weiteren freigegebenen Dateien."));}
+  catch(err){if(current(u,e))fail(Error("Speicher konnte nicht vollständig aufgeräumt werden. Bitte erneut versuchen."));}
+  finally{if(current(u,e)){busy=false;draw();}}return;
+ }
  if(b.hasAttribute("data-season-preview")){previewView=b.dataset.seasonPreview;preview();return;}
  if(b.hasAttribute("data-season-device")){previewDevice=b.dataset.seasonDevice;preview();return;}
  if(b.hasAttribute("data-season-preset")&&draft){fields();draft.palette=resolvePalette(presets[b.dataset.seasonPreset]);draw();return;}
@@ -149,8 +169,37 @@ export function createSeasonAdmin({document,db,userId,isAdmin,notice,fail,onChan
  el.onchange=async ev=>{const input=ev.target,key=input.dataset.seasonFile;if(!key||!input.files?.[0]||busy||!draft||!isAdmin())return;fields();const u=userId(),e=epoch,target=draft,file=input.files[0];busy=true;draw();try{if(backgroundKey(key)){const staged=await prepareSeasonBackground(file,key,{isUnsupportedAnimation:isUnsupportedAnimatedBackground});if(current(u,e)&&draft===target){if(backgrounds[key])disposeSeasonBackgrounds({[key]:backgrounds[key]});backgrounds[key]=staged;draft.assets[key]=staged.ref;notice(staged.info.animated?"Animierter Hintergrund unverändert übernommen. Bitte speichern.":"Hintergrund vorbereitet. Bitte speichern.");}else disposeSeasonBackgrounds({[key]:staged});}else{const src=await convertSeasonImage(file,key);if(current(u,e)&&draft===target)draft.assets[key]=src;}}catch(err){if(current(u,e))fail(err);}finally{if(current(u,e)){busy=false;draw();}}};
  el.onsubmit=ev=>{if(ev.target.id!=="tp-season-form")return;ev.preventDefault();ev.stopPropagation();if(ev.target.querySelector("[data-season-hex][aria-invalid=true]")){fail(Error("Bitte alle HEX-Farben korrigieren."));return;}fields();save();};
  }
- async function save(){if(!draft||busy||!isAdmin())return;const u=userId(),e=epoch;busy=true;draw();try{const {id,revision,name,starts,ends,published,assets,palette}=draft;await uploadSeasonBackgrounds(db,assets,backgrounds);if(!current(u,e))return;await rpc("save",id??null,revision??null,{name,starts,ends,published,assets,palette});if(!current(u,e))return;const obsolete=backgroundKeys.filter(k=>originalAssets[k]!==assets[k]).map(k=>backgroundPath(originalAssets[k],k)).filter(Boolean);clearDraft();rows=await rpc("list");if(!current(u,e))return;await onChange();notice("Season gespeichert.");await cleanup(obsolete);}catch(err){if(current(u,e))fail(err);}finally{if(current(u,e)){busy=false;draw();}}}
- async function open(){if(!isAdmin()||!userId())return;if(busy||draft){draw();return;}const u=userId(),e=epoch;try{const list=await rpc("list");if(current(u,e)&&!draft){rows=Array.isArray(list)?list:[];draw();await cleanup();}}catch(err){if(current(u,e)&&root())root().textContent="Season-Verwaltung nicht verfügbar.";}}
+ async function deleteBackground(key){
+  if(!draft||busy||!isAdmin()||(key!=="both"&&!backgroundKey(key)))return;
+  const keys=(key==="both"?backgroundKeys:[key]).filter(k=>draft.assets[k]||originalAssets[k]);
+  if(!keys.length)return;
+  if(!document.defaultView.confirm((keys.length===2?"Beide Hintergründe":"Diesen Hintergrund")+" dauerhaft löschen? Die Season und ihre übrigen Einstellungen bleiben erhalten."))return;
+  fields();const u=userId(),e=epoch,target=draft;busy=true;draw();
+  let detached=false;
+  try{
+   const obsolete=keys.flatMap(k=>[backgroundPath(originalAssets[k],k),backgrounds[k]?.uploaded?backgroundPath(draft.assets[k],k):null]).filter(Boolean);
+   // Remove only the saved background fields, without saving any unrelated editor changes.
+   if(target.id&&keys.some(k=>originalAssets[k])){
+    const result=await rpc("background_remove",target.id,target.revision,{key:key==="both"?"both":keys[0]});
+    if(!current(u,e)||draft!==target)return;
+    target.revision=result.revision;originalAssets={...cleanDesign(result).assets};detached=true;
+   }
+   for(const k of keys){if(backgrounds[k]){disposeSeasonBackgrounds({[k]:backgrounds[k]});delete backgrounds[k];}delete target.assets[k];}
+   detached=true;
+   // Storage API removes the actual bytes. Failed deletions remain in the durable cleanup queue.
+   const result=await cleanup(obsolete);
+   if(!current(u,e))return;
+   if(target.id){rows=await rpc("list");if(!current(u,e))return;await onChange();}
+   if(current(u,e))notice((keys.length===2?"Hintergründe gelöscht.":"Hintergrund gelöscht.")+(result.remaining?" Noch nicht entfernte Dateien: Speicher aufräumen verwenden.":""));
+  }catch(err){
+   if(current(u,e)){
+    if(detached){await refreshUsage();try{await onChange();}catch{}if(current(u,e))fail(Error("Hintergrund entfernt, Dateilöschung nicht vollständig bestätigt. Bitte Speicher aufräumen verwenden."));}
+    else fail(err);
+   }
+  }finally{if(current(u,e)){busy=false;draw();}}
+ }
+ async function save(){if(!draft||busy||!isAdmin())return;const u=userId(),e=epoch;busy=true;draw();try{const {id,revision,name,starts,ends,published,assets,palette}=draft;await uploadSeasonBackgrounds(db,assets,backgrounds);if(!current(u,e))return;await rpc("save",id??null,revision??null,{name,starts,ends,published,assets,palette});if(!current(u,e))return;const obsolete=backgroundKeys.filter(k=>originalAssets[k]!==assets[k]).map(k=>backgroundPath(originalAssets[k],k)).filter(Boolean);clearDraft();rows=await rpc("list");if(!current(u,e))return;await onChange();notice("Season gespeichert.");await automaticCleanup(obsolete);}catch(err){if(current(u,e))fail(err);}finally{if(current(u,e)){busy=false;draw();}}}
+ async function open(){if(!isAdmin()||!userId())return;if(busy||draft){draw();return;}const u=userId(),e=epoch;try{const list=await rpc("list");if(current(u,e)&&!draft){rows=Array.isArray(list)?list:[];await refreshUsage();if(current(u,e)&&!draft)draw();}}catch(err){if(current(u,e)&&root())root().textContent="Season-Verwaltung nicht verfügbar.";}}
  return {page,open,reset,editing:()=>!!draft||busy};
 }
 export async function syncSeasonPwa(design,revision,staging=false){

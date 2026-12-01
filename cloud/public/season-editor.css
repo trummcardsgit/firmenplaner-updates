@@ -99,3 +99,7 @@ html.tp-season-active .tp-word-paper,html.tp-season-active #tp-document-body{bac
 .tp-theme-stage .tp-theme-sidebar.sidebar{display:flex;flex-direction:column}
 .tp-theme-mobile .tp-theme-sidebar.sidebar{display:flex;flex-direction:row}
 @media(max-width:520px){.tp-theme-stage:not(.tp-theme-mobile) .tp-theme-sidebar.sidebar{display:none}}
+
+.tp-season-storage-status{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;padding:12px;margin:12px 0;border:1px solid var(--season-ui-border,#715583);border-radius:12px;background:var(--season-ui-surface,#2c223d)}
+.tp-season-storage-status span{overflow-wrap:anywhere;line-height:1.5}
+[data-season-delete-background="both"]{margin:8px 0 16px}

@@ -84,7 +84,9 @@ export async function uploadSeasonBackgrounds(db,assets,previews){
  }
 }
 export async function removeSeasonBackgrounds(db,paths=[]){
- if(!db.storage)return;
+ if(!db.storage)return [];
  const safe=[...new Set(paths.filter(p=>backgroundPath("storage:"+p)))];
- if(safe.length){const {error}=await db.storage.from(BACKGROUND_BUCKET).remove(safe);if(error)throw error;}
+ if(!safe.length)return [];
+ const {data,error}=await db.storage.from(BACKGROUND_BUCKET).remove(safe);if(error)throw error;
+ return Array.isArray(data)?[...new Set(data.map(o=>o?.name).filter(name=>safe.includes(name)))]:[];
 }
