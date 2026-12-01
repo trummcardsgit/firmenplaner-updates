@@ -22,7 +22,7 @@ export function moveMenu(value,key,direction,isAdmin){
  if(i<0||j<0||j>=allowed.length||![-1,1].includes(direction))return p;
  const a=p.menu_order.indexOf(key),b=p.menu_order.indexOf(allowed[j]);[p.menu_order[a],p.menu_order[b]]=[p.menu_order[b],p.menu_order[a]];return p;
 }
-export const menuGroups=Object.freeze({space:{label:"My Space",views:["tasks","notes"]},careercenter:{label:"Karrierecenter",views:["career","inventory"]}});
+export const menuGroups=Object.freeze({space:{label:"My Space",views:["tasks","notes"]},careercenter:{label:"Karrierecenter",views:["career","inventory"]},management:{label:"Verwaltung",views:["settings","admin"]}});
 const groupFor=view=>Object.keys(menuGroups).find(k=>menuGroups[k].views.includes(view));
 const topKey=view=>groupFor(view)||view;
 const groupViews=key=>menuGroups[key]?.views||[key];
@@ -42,8 +42,10 @@ function groupContext(doc){if(!groupState.has(doc))groupState.set(doc,{view:null
 function drawGroups(doc){
  const s=groupContext(doc),active=groupFor(s.view);
  for(const b of doc.querySelectorAll("button[data-menu-group]")){
-  const key=b.dataset.menuGroup,mobile=b.closest(".bottom-nav")!==null,open=(mobile?s.mobile:s.desktop)===key;
-  b.setAttribute("aria-expanded",String(open));b.classList.toggle("active",active===key);
+  const key=b.dataset.menuGroup,mobile=b.closest(".bottom-nav")!==null,slot=mobile?"mobile":"desktop";
+  if(b.hidden&&s[slot]===key)s[slot]=null;
+  const open=!b.hidden&&s[slot]===key;
+  b.setAttribute("aria-expanded",String(open));b.classList.toggle("active",!b.hidden&&active===key);
   const panel=doc.getElementById(b.getAttribute("aria-controls"));if(panel)panel.hidden=!open;
  }
  for(const b of doc.querySelectorAll("[data-group-panel] button[data-view]")){
@@ -53,7 +55,7 @@ function drawGroups(doc){
 export function resetMenuGroups(doc){groupState.delete(doc);drawGroups(doc);}
 export function bindMenuGroups(doc){
  for(const b of doc.querySelectorAll("button[data-menu-group]")){
-  b.addEventListener("click",()=>{const s=groupContext(doc),slot=b.closest(".bottom-nav")?"mobile":"desktop",key=b.dataset.menuGroup;if(!Object.hasOwn(menuGroups,key))return;s[slot]=s[slot]===key?null:key;drawGroups(doc);});
+  b.addEventListener("click",()=>{const s=groupContext(doc),slot=b.closest(".bottom-nav")?"mobile":"desktop",key=b.dataset.menuGroup;if(b.hidden||!Object.hasOwn(menuGroups,key))return;s[slot]=s[slot]===key?null:key;drawGroups(doc);});
  }
  const close=()=>{const s=groupContext(doc);if(s.mobile!==null){s.mobile=null;drawGroups(doc);}};
  doc.addEventListener("click",e=>{if(!e.target.closest?.("[data-menu-group],#tp-mobile-menu-groups"))close();});

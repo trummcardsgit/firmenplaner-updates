@@ -3,7 +3,7 @@ import {paletteEditorMarkup,renderThemePreview} from "./season-preview.js";
 import {inspectWebp} from "./bp-art.js";
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 export const views={dashboard:"Übersicht",career:"Karriere",tickets:"Tickets",statistics:"Statistikcenter",inventory:"Inventar",tasks:"Aufgaben",notes:"Notizen",solutions:"Lösungen",projects:"Projekte",documents:"Word-Dokumente",companies:"Firmen",admin:"Benutzerverwaltung",settings:"Einstellungen"};
-export const assetLabels={logo:"RHTFLOW-Logo (Login und Seitenleiste)",appIcon:"App-Icon (PWA, Browser, Taskleiste)",background:"Oberflächen-Hintergrund",battlepass:"Battle-Pass-Hintergrund",space:"My Space – Menü-Icon",careercenter:"Karrierecenter – Menü-Icon",...views};
+export const assetLabels={logo:"RHTFLOW-Logo (Login und Seitenleiste)",appIcon:"App-Icon (PWA, Browser, Taskleiste)",background:"Oberflächen-Hintergrund",battlepass:"Battle-Pass-Hintergrund",space:"My Space – Menü-Icon",careercenter:"Karrierecenter – Menü-Icon",...views,settings:"Einstellungen / Verwaltung – Menü-Icon"};
 const isImage=v=>typeof v==="string"&&v.length<=260000&&/^data:image\/webp;base64,[A-Za-z0-9+/]+={0,2}$/.test(v);
 // Keep the established server-side 260,000-character asset and 4 MB package limits.
 const backgroundKey=k=>k==="background"||k==="battlepass";
@@ -56,8 +56,8 @@ export function applySeasonDesign(doc,design,view){
   if(!el.dataset.seasonDefault)el.dataset.seasonDefault=el.getAttribute("src");
   const src=a.logo||el.dataset.seasonDefault;if(el.getAttribute("src")!==src)el.src=src;
  }
- for(const b of doc.querySelectorAll("#nav button[data-view],.bottom-nav button[data-view],#tp-mobile-menu-groups button[data-view],#nav button[data-menu-group=\"space\"],.bottom-nav button[data-menu-group=\"space\"],#nav button[data-menu-group=\"careercenter\"],.bottom-nav button[data-menu-group=\"careercenter\"]")){
-  let icon=b.querySelector(".tp-season-nav-icon"),original=b.firstElementChild;const src=a[b.dataset.view||b.dataset.menuGroup];
+ for(const b of doc.querySelectorAll("#nav button[data-view],.bottom-nav button[data-view],#tp-mobile-menu-groups button[data-view],#nav button[data-menu-group=\"space\"],.bottom-nav button[data-menu-group=\"space\"],#nav button[data-menu-group=\"careercenter\"],.bottom-nav button[data-menu-group=\"careercenter\"],#nav button[data-menu-group=\"management\"],.bottom-nav button[data-menu-group=\"management\"]")){
+  let icon=b.querySelector(".tp-season-nav-icon"),original=b.firstElementChild;const src=a[b.dataset.view||(b.dataset.menuGroup==="management"?"settings":b.dataset.menuGroup)];
   if(src){if(!icon){icon=doc.createElement("img");icon.className="tp-season-nav-icon";icon.alt="";icon.setAttribute("aria-hidden","true");original?.classList.add("tp-season-original-hidden");b.prepend(icon);}if(icon.getAttribute("src")!==src)icon.src=src;}
   else{icon?.remove();b.querySelector(".tp-season-original-hidden")?.classList.remove("tp-season-original-hidden");}
  }

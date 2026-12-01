@@ -9,7 +9,7 @@ const doc=new JSDOM(readFileSync(new URL("../public/index.html",import.meta.url)
 applyMenu(doc,p,true,"tickets");
 assert.equal(doc.querySelector("#nav").firstElementChild.dataset.view,"tickets");assert.equal(doc.querySelector("#nav").children[1].id,"tp-ticket-subnav");
 assert.equal(doc.getElementById("tp-ticket-subnav").hidden,false);
-assert.equal(doc.querySelector('.bottom-nav [data-view="settings"]').hidden,false);
+assert.equal(doc.querySelector('#tp-mobile-menu-groups [data-view="settings"]').hidden,false);
 assert.equal(doc.querySelector('.bottom-nav [data-menu-customize]').hidden,false);
 applyMenu(doc,{hidden_items:["tickets"]},false,"tickets");assert.equal(doc.getElementById("tp-ticket-subnav").hidden,false);
 applyMenu(doc,{},false,"dashboard");assert.equal(doc.querySelector('#nav [data-view="settings"]').hidden,true);assert.equal(doc.querySelector('#nav [data-view="admin"]').hidden,true);
@@ -18,7 +18,7 @@ let saved=null,uid="u",persisted=null;
 const db={from(t){assert.equal(t,"tp_menu_preferences");return {upsert(v){assert.equal(v.owner_id,uid);persisted=v;return this;},select(){return this;},async single(){return {data:persisted}}}}};
 const editor=createMenuEditor({document:doc,db,userId:()=>uid,isAdmin:()=>false,onSaved:p=>saved=p,onError:e=>{throw e}});
 editor.open({});assert.equal(doc.querySelectorAll("#tp-menu-rows .tp-menu-row").length,7);
-assert.equal(doc.querySelector('[data-menu-key="settings"]'),null);assert.equal(doc.querySelector('[data-menu-key="space"] input').disabled,true);
+assert.equal(doc.querySelector('[data-menu-key="settings"]'),null);assert.equal(doc.querySelector('[data-menu-key="management"]'),null);assert.equal(doc.querySelector('[data-menu-key="space"] input').disabled,true);
 doc.querySelector('[data-menu-key="space"] button').onclick();doc.querySelector('[data-menu-key="space"] button').onclick();doc.querySelector('[data-menu-key="space"] button').onclick();await doc.getElementById("tp-menu-form").onsubmit({preventDefault(){}});
 assert.deepEqual(saved.hidden_items,[]);assert.ok(saved.menu_order.indexOf("tasks")<saved.menu_order.indexOf("tickets"));assert.equal(saved.menu_order.indexOf("notes"),saved.menu_order.indexOf("tasks")+1);
 editor.open(saved);doc.getElementById("tp-menu-reset").onclick();await doc.getElementById("tp-menu-form").onsubmit({preventDefault(){}});assert.deepEqual(saved,normalizeMenu());
@@ -44,7 +44,7 @@ for(const root of ["#nav",".bottom-nav"]){
  applyMenu(doc,{hidden_items:Object.keys(p.menu_order)},false,"dashboard");
  assert.deepEqual([...doc.querySelectorAll(root+" > button[data-view]:not([hidden]),"+root+" > button[data-menu-group]:not([hidden])")].map(x=>x.dataset.view||x.dataset.menuGroup),topMenu({},false));
  applyMenu(doc,{hidden_items:["admin","statistics","documents","settings"]},true,"dashboard");
- assert.equal(doc.querySelectorAll(root+" > button[data-view]:not([hidden]),"+root+" > button[data-menu-group]:not([hidden])").length,11);
+ assert.equal(doc.querySelectorAll(root+" > button[data-view]:not([hidden]),"+root+" > button[data-menu-group]:not([hidden])").length,10);
 }
 for(const key of ["statistics","documents","settings","admin","unknown"])assert.equal(allowedMenu(key,false),false);
 const app=readFileSync(new URL("../public/app.js",import.meta.url),"utf8");
@@ -67,5 +67,29 @@ mp.querySelector('[data-view="inventory"]').click();assert.equal(mp.hidden,true)
 mobile.click();doc.body.click();assert.equal(mp.hidden,true);
 mobile.click();resetMenuGroups(doc);assert.equal(mp.hidden,true);assert.equal(sp.hidden,true);
 assert.deepEqual(topMenu({},false),["tickets","dashboard","space","solutions","projects","companies","careercenter"]);
-assert.equal(topMenu({},true).length,11);
+assert.equal(topMenu({},true).length,10);
 console.log("Grouped navigation: role-aware top-level order, persistent expansion, mobile selection and account reset passed");
+
+const management=doc.querySelector('#nav [data-menu-group="management"]'),mobileManagement=doc.querySelector('.bottom-nav [data-menu-group="management"]');
+const managementPanel=doc.getElementById("tp-management-desktop"),mobileManagementPanel=doc.getElementById("tp-management-mobile");
+for(const panel of [managementPanel,mobileManagementPanel])assert.deepEqual([...panel.querySelectorAll("button[data-view]")].map(b=>b.dataset.view),["settings","admin"]);
+assert.equal(management.hidden,true);assert.equal(mobileManagement.hidden,true);
+management.click();assert.equal(managementPanel.hidden,true);
+applyMenu(doc,{},true,"dashboard");assert.equal(management.hidden,false);assert.equal(mobileManagement.hidden,false);
+management.click();assert.equal(managementPanel.hidden,false);assert.equal(management.getAttribute("aria-expanded"),"true");
+applyMenu(doc,{},true,"settings");assert.equal(managementPanel.hidden,false);assert.equal(management.classList.contains("active"),true);assert.equal(managementPanel.querySelector('[data-view="settings"]').getAttribute("aria-pressed"),"true");
+applyMenu(doc,{},true,"admin");assert.equal(managementPanel.querySelector('[data-view="admin"]').getAttribute("aria-pressed"),"true");
+mobileManagement.click();assert.equal(mobileManagementPanel.hidden,false);mobileManagementPanel.querySelector('[data-view="admin"]').click();assert.equal(mobileManagementPanel.hidden,true);
+applyMenu(doc,{},true,"dashboard");management.click();mobileManagement.click();assert.equal(managementPanel.hidden,false);assert.equal(mobileManagementPanel.hidden,false);
+applyMenu(doc,{},false,"dashboard");assert.equal(management.hidden,true);assert.equal(mobileManagement.hidden,true);assert.equal(managementPanel.hidden,true);assert.equal(mobileManagementPanel.hidden,true);
+applyMenu(doc,{},true,"dashboard");assert.equal(managementPanel.hidden,true);assert.equal(mobileManagementPanel.hidden,true);
+const adminEditor=createMenuEditor({document:doc,db,userId:()=>uid,isAdmin:()=>true,onSaved:p=>saved=p,onError:e=>{throw e}});
+adminEditor.open({menu_order:["admin","tickets","settings","dashboard"]});
+assert.equal(doc.querySelectorAll("#tp-menu-rows .tp-menu-row").length,10);
+assert.equal(doc.querySelector('[data-menu-key="management"]').textContent.includes("Verwaltung"),true);
+assert.equal(doc.querySelector('[data-menu-key="admin"]'),null);assert.equal(doc.querySelector('[data-menu-key="settings"]'),null);
+doc.querySelector('[data-menu-key="management"] button[aria-label="Verwaltung nach unten"]').click();
+await doc.getElementById("tp-menu-form").onsubmit({preventDefault(){}});
+assert.equal(saved.menu_order[0],"tickets");assert.equal(saved.menu_order.indexOf("admin"),saved.menu_order.indexOf("settings")+1);
+assert.ok(!saved.menu_order.includes("management"),"Do not add unsupported database menu keys");
+console.log("Verwaltung group: role gating, both layouts, selection, account changes, persisted ordering and legacy menu keys passed");

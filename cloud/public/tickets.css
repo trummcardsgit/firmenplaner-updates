@@ -245,3 +245,10 @@ html.tp-season-active{--vc-pink:var(--season-accent,var(--season-ui-accent,#ff6b
 
 /* Native animated WebP thumbnails retain their original timing and transparency. */
 .tp-season-animation-info{display:block;color:var(--season-ui-success,#73e3b2);font-weight:700;line-height:1.45;overflow-wrap:anywhere}
+
+/* Verwaltung is an admin-only group; keep hidden state and nested icon sizes in both layouts. */
+#nav [data-menu-group="management"][hidden],.bottom-nav [data-menu-group="management"][hidden]{display:none!important}
+.vice-city-theme #nav [data-group-panel="management"] :is(.tp-nav-icon,.tp-ticket-nav,.tp-enterprise-menu-icon,.tp-season-nav-icon){width:25px;height:25px;flex:0 0 25px;object-fit:contain}
+.vice-city-theme #tp-mobile-menu-groups [data-group-panel="management"] :is(.tp-nav-icon,.tp-ticket-nav,.tp-enterprise-menu-icon,.tp-season-nav-icon){display:block;width:30px;height:30px;flex:0 0 30px;object-fit:contain}
+#tp-mobile-menu-groups .tp-nav-icon--settings{background:url("./icons/nav-settings.webp") center/contain no-repeat}
+.tp-theme-management-children{display:grid;gap:4px;padding:4px 0 6px 12px;border-left:1px solid var(--season-ui-accent,#bd83c9);margin-left:10px;color:var(--season-ui-muted,#cab2d8)}
