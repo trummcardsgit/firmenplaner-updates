@@ -21,7 +21,7 @@ const labels={
 };
 const views=Object.keys(labels);
 const desktop=doc.querySelectorAll("#nav button[data-view]");
-const mobile=doc.querySelectorAll(".bottom-nav button[data-view]");
+const mobile=doc.querySelectorAll(".bottom-nav button[data-view],#tp-mobile-menu-groups button[data-view]");
 assert.equal(desktop.length,13,"Nine original sections plus Tickets and Admin");
 assert.equal(mobile.length,13,"Nine original sections plus mobile Tickets and Admin");
 for(const nav of ["#nav",".bottom-nav"]){
@@ -30,7 +30,7 @@ for(const nav of ["#nav",".bottom-nav"]){
  assert.ok(doc.querySelector(nav+' button[data-view="tickets"]'),"Ticket menu entry missing");
 }
 assert.ok(read("admin.css").includes("[data-view=admin][hidden]"),"Hidden admin navigation must override layout styles");
-for(const [root,label] of [["#nav","Karriere"],[".bottom-nav","Rang"]]){
+for(const [root,label] of [["#nav","Karriere"],["#tp-mobile-menu-groups","Karriere"]]){
  const career=doc.querySelector(root+' button[data-view="career"]');
  assert.ok(career,"Karriere entry missing");
  assert.ok(career.querySelector(".tp-game-nav-glyph"),"Career has its own rank icon");
@@ -38,7 +38,7 @@ for(const [root,label] of [["#nav","Karriere"],[".bottom-nav","Rang"]]){
 }
 for(const [index,view] of views.entries()){
  const d=doc.querySelector('#nav button[data-view="'+view+'"]');
- const m=doc.querySelector('.bottom-nav button[data-view="'+view+'"]');
+ const m=doc.querySelector('.bottom-nav button[data-view="'+view+'"],#tp-mobile-menu-groups button[data-view="'+view+'"]');
  assert.ok(d,"Desktop menu entry missing: "+view);
  assert.ok(m,"Mobile menu entry missing: "+view);
  for(const [button,label] of [[d,labels[view][0]],[m,labels[view][1]]]){
@@ -87,7 +87,7 @@ for(const [view,item] of Object.entries(premium)){
  assert.equal(createHash("sha256").update(bytes).digest("hex"),item.hash,"Approved image must match exactly");
  assert.ok(sw.includes('"./'+path+'"'));
  for(const [i,nav] of ["#nav",".bottom-nav"].entries()){
-  const button=doc.querySelector(nav+' button[data-view="'+view+'"]');
+  const button=doc.querySelector(nav+' button[data-view="'+view+'"]'+(i===1?',#tp-mobile-menu-groups button[data-view="'+view+'"]':''));
   const icon=button.querySelector("img.tp-menu-premium-icon");
   assert.equal(icon.getAttribute("src"),"./"+path);
   assert.equal(icon.getAttribute("aria-hidden"),"true");

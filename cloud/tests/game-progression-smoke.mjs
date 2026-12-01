@@ -11,7 +11,7 @@ const sw=read("sw.js");
 const dom=new JSDOM(html,{url:"https://trummcardsgit.github.io/firmenplaner-updates/"});
 const doc=dom.window.document;
 assert.equal(doc.querySelectorAll('#nav [data-view="career"]').length,1);
-assert.equal(doc.querySelectorAll('.bottom-nav [data-view="career"]').length,1);
+assert.equal(doc.querySelectorAll('#tp-mobile-menu-groups [data-view="career"]').length,1);
 assert.ok(doc.getElementById("tp-prestige-dialog"));
 assert.ok(doc.getElementById("tp-prestige-confirm"));
 assert.ok(doc.getElementById("tp-xp-reward"));

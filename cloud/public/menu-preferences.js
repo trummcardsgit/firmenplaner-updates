@@ -22,19 +22,60 @@ export function moveMenu(value,key,direction,isAdmin){
  if(i<0||j<0||j>=allowed.length||![-1,1].includes(direction))return p;
  const a=p.menu_order.indexOf(key),b=p.menu_order.indexOf(allowed[j]);[p.menu_order[a],p.menu_order[b]]=[p.menu_order[b],p.menu_order[a]];return p;
 }
+export const menuGroups=Object.freeze({space:{label:"My Space",views:["tasks","notes"]},careercenter:{label:"Karrierecenter",views:["career","inventory"]}});
+const groupFor=view=>Object.keys(menuGroups).find(k=>menuGroups[k].views.includes(view));
+const topKey=view=>groupFor(view)||view;
+const groupViews=key=>menuGroups[key]?.views||[key];
+const topLabel=key=>menuGroups[key]?.label||menuItems[key];
+export function topMenu(value,isAdmin){return [...new Set(visibleMenu(value,isAdmin).map(topKey))];}
+function orderedGroups(p,keys){
+ const remaining=[...new Set(p.menu_order.map(topKey))].filter(k=>!keys.includes(k));
+ return normalizeMenu({...p,menu_order:[...keys,...remaining].flatMap(groupViews)});
+}
+function moveGroup(value,key,direction,isAdmin){
+ const p=normalizeMenu(value),order=topMenu(p,isAdmin),i=order.indexOf(key),j=i+direction;
+ if(i<0||j<0||j>=order.length||![-1,1].includes(direction))return p;
+ [order[i],order[j]]=[order[j],order[i]];return orderedGroups(p,order);
+}
+const groupState=new WeakMap();
+function groupContext(doc){if(!groupState.has(doc))groupState.set(doc,{view:null,desktop:null,mobile:null});return groupState.get(doc);}
+function drawGroups(doc){
+ const s=groupContext(doc),active=groupFor(s.view);
+ for(const b of doc.querySelectorAll("button[data-menu-group]")){
+  const key=b.dataset.menuGroup,mobile=b.closest(".bottom-nav")!==null,open=(mobile?s.mobile:s.desktop)===key;
+  b.setAttribute("aria-expanded",String(open));b.classList.toggle("active",active===key);
+  const panel=doc.getElementById(b.getAttribute("aria-controls"));if(panel)panel.hidden=!open;
+ }
+ for(const b of doc.querySelectorAll("[data-group-panel] button[data-view]")){
+  const selected=b.dataset.view===s.view;b.classList.toggle("active",selected);b.setAttribute("aria-pressed",String(selected));
+ }
+}
+export function resetMenuGroups(doc){groupState.delete(doc);drawGroups(doc);}
+export function bindMenuGroups(doc){
+ for(const b of doc.querySelectorAll("button[data-menu-group]")){
+  b.addEventListener("click",()=>{const s=groupContext(doc),slot=b.closest(".bottom-nav")?"mobile":"desktop",key=b.dataset.menuGroup;if(!Object.hasOwn(menuGroups,key))return;s[slot]=s[slot]===key?null:key;drawGroups(doc);});
+ }
+ const close=()=>{const s=groupContext(doc);if(s.mobile!==null){s.mobile=null;drawGroups(doc);}};
+ doc.addEventListener("click",e=>{if(!e.target.closest?.("[data-menu-group],#tp-mobile-menu-groups"))close();});
+ for(const b of doc.querySelectorAll("#tp-mobile-menu-groups button[data-view]"))b.addEventListener("click",close);
+ doc.addEventListener("keydown",e=>{if(e.key!=="Escape")return;const s=groupContext(doc);if(s.mobile){const key=s.mobile;close();doc.querySelector('.bottom-nav [data-menu-group="'+key+'"]')?.focus();}});
+}
 export function applyMenu(document,value,isAdmin,activeView){
- const p=normalizeMenu(value);applyTicketOrder(document,p.ticket_order);
+ const p=normalizeMenu(value),s=groupContext(document);applyTicketOrder(document,p.ticket_order);
+ if(s.view!==activeView){s.view=activeView;s.desktop=groupFor(activeView)||null;s.mobile=null;}
  for(const root of document.querySelectorAll("#nav,.bottom-nav")){
   const buttons=new Map([...root.querySelectorAll(":scope > button[data-view]")].map(b=>[b.dataset.view,b]));
-  const adjust=root.querySelector(":scope > [data-menu-customize]");
-  const submenu=root.querySelector("#tp-ticket-subnav");
-  for(const key of p.menu_order){
-   const b=buttons.get(key);if(!b)continue;
-   b.hidden=!allowedMenu(key,isAdmin);
-   root.insertBefore(b,adjust||null);
+  const groups=new Map([...root.querySelectorAll(":scope > button[data-menu-group]")].map(b=>[b.dataset.menuGroup,b]));
+  const adjust=root.querySelector(":scope > [data-menu-customize]"),submenu=root.querySelector("#tp-ticket-subnav");
+  for(const key of [...new Set(p.menu_order.map(topKey))]){
+   const g=groups.get(key);
+   if(g){g.hidden=!groupViews(key).some(v=>allowedMenu(v,isAdmin));root.insertBefore(g,adjust||null);const panel=document.getElementById(g.getAttribute("aria-controls"));if(panel&&panel.parentElement===root)root.insertBefore(panel,adjust||null);continue;}
+   const b=buttons.get(key);if(!b)continue;b.hidden=!allowedMenu(key,isAdmin);root.insertBefore(b,adjust||null);
    if(key==="tickets"&&submenu){root.insertBefore(submenu,adjust||null);submenu.hidden=b.hidden||activeView!=="tickets";b.setAttribute("aria-expanded",String(!submenu.hidden));}
   }
  }
+ for(const b of document.querySelectorAll("[data-group-panel] button[data-view]"))b.hidden=!allowedMenu(b.dataset.view,isAdmin);
+ drawGroups(document);
 }
 export function createMenuEditor({document,db,userId,isAdmin,onSaved,onError}){
  const dialog=document.getElementById("tp-menu-dialog"),rows=document.getElementById("tp-menu-rows"),message=document.getElementById("tp-menu-message"),save=document.getElementById("tp-menu-save");
@@ -42,21 +83,21 @@ export function createMenuEditor({document,db,userId,isAdmin,onSaved,onError}){
  let draft=normalizeMenu(),owner=null,busy=false,epoch=0,ticketOnly=false;
  function draw(){
   rows.replaceChildren();
-  const allowed=draft.menu_order.filter(k=>allowedMenu(k,isAdmin()));
+  const allowed=topMenu(draft,isAdmin());
   for(const [i,key] of allowed.entries()){
    const row=document.createElement("div");row.className="tp-menu-row";row.dataset.menuKey=key;
-   const label=document.createElement("span");label.textContent=menuItems[key];
-   const checkLabel=document.createElement("label"),check=document.createElement("input");check.type="checkbox";check.checked=true;check.disabled=true;check.setAttribute("aria-label",menuItems[key]+" anzeigen");
+   const label=document.createElement("span");label.textContent=topLabel(key);
+   const checkLabel=document.createElement("label"),check=document.createElement("input");check.type="checkbox";check.checked=true;check.disabled=true;check.setAttribute("aria-label",topLabel(key)+" anzeigen");
    checkLabel.append(check,document.createTextNode("Sichtbar · Rolle"));
    const controls=document.createElement("div");controls.className="tp-menu-move";
    for(const [dir,symbol,word] of [[-1,"↑","nach oben"],[1,"↓","nach unten"]]){
-    const b=document.createElement("button");b.type="button";b.textContent=symbol;b.setAttribute("aria-label",menuItems[key]+" "+word);b.disabled=busy||(dir===-1?i===0:i===allowed.length-1);
-    b.onclick=()=>{draft=moveMenu(draft,key,dir,isAdmin());draw();rows.querySelector('[data-menu-key="'+key+'"] button[aria-label="'+menuItems[key]+' '+word+'"]')?.focus();};controls.append(b);
+    const b=document.createElement("button");b.type="button";b.textContent=symbol;b.setAttribute("aria-label",topLabel(key)+" "+word);b.disabled=busy||(dir===-1?i===0:i===allowed.length-1);
+    b.onclick=()=>{draft=moveGroup(draft,key,dir,isAdmin());draw();rows.querySelector('[data-menu-key="'+key+'"] button[aria-label="'+topLabel(key)+' '+word+'"]')?.focus();};controls.append(b);
    }
    row.draggable=!busy;
    row.ondragstart=e=>{e.dataTransfer.setData("text/plain",key);e.dataTransfer.effectAllowed="move";};
    row.ondragover=e=>{if(!busy)e.preventDefault();};
-   row.ondrop=e=>{e.preventDefault();if(busy)return;const from=e.dataTransfer.getData("text/plain");if(from===key||!allowedMenu(from,isAdmin()))return;const order=draft.menu_order.filter(k=>k!==from);const rect=row.getBoundingClientRect();order.splice(order.indexOf(key)+(e.clientY>rect.top+rect.height/2?1:0),0,from);draft.menu_order=order;draw();};
+   row.ondrop=e=>{e.preventDefault();if(busy)return;const from=e.dataTransfer.getData("text/plain");const visible=topMenu(draft,isAdmin());if(from===key||!visible.includes(from))return;const order=visible.filter(k=>k!==from);const rect=row.getBoundingClientRect();order.splice(order.indexOf(key)+(e.clientY>rect.top+rect.height/2?1:0),0,from);draft=orderedGroups(draft,order);draw();};
    row.append(label,checkLabel,controls);rows.append(row);
   }
   ticketRows.replaceChildren();
