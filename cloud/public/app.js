@@ -12,6 +12,8 @@ import {installDictation} from "./dictation.js";
 import {createTaskProjectSelector} from "./task-projects.js";
 import {installDueDatePresets} from "./due-presets.js";
 import {careerCard,careerPage,playerRank} from "./game-progression.js";
+import {applyPrestigeIcons,prestigeConfig} from "./prestige-icons.js";
+import {createPrestigeAdmin} from "./prestige-admin.js";
 import {battlePassMarkup,readBattlePass,replaceBattlePassTile,updateBpCountdown} from "./battlepass.js";
 import {inventoryMarkup,inventoryRewardsMarkup,normalizeInventoryCategory,readInventory,equipReward,applyEquipment} from "./bp-inventory.js";
 let inventoryCategory="auto",inventorySeason="all";
@@ -128,6 +130,20 @@ async function refreshSeason(){
  }catch(e){console.warn("Season-Design",e);}
 }
 const seasonAdmin=createSeasonAdmin({document,db,userId:()=>state.user?.id,isAdmin:()=>state.isAdmin,notice,fail,onChange:refreshSeason});
+let prestigeState={revision:null,icons:{}},prestigeRequest=0;
+async function refreshPrestigeIcons(uid){
+ const req=++prestigeRequest;
+ try{
+  const {data,error}=await db.rpc("tp_prestige_icons_get",{p_revision:prestigeState.revision});
+  if(state.user?.id!==uid||req!==prestigeRequest)return;
+  if(error)throw error;
+  if(data?.unchanged===true&&data.revision===prestigeState.revision)return;
+  const next=prestigeConfig(data);
+  if(prestigeState.revision===null||next.revision>=prestigeState.revision){prestigeState=next;applyPrestigeIcons(document,next.icons);}
+ }catch(e){if(state.user?.id===uid&&req===prestigeRequest)console.warn("Prestige-Symbole",e);}
+}
+const prestigeAdmin=createPrestigeAdmin({document,db,userId:()=>state.user?.id,isAdmin:()=>state.isAdmin,notice,fail,onSaved:data=>{prestigeRequest++;prestigeState=data;applyPrestigeIcons(document,data.icons);}});
+
 const bpSeasonAdmin=createBpSeasonAdmin({document,db,userId:()=>state.user?.id,isAdmin:()=>state.isAdmin,staging:isTestBuild(cfg),notice,fail,onChange:async()=>{await refreshSeason();if(state.user)await refreshCareerChallenges(state.user.id);}});
 
 let profileRankReady=false;
@@ -223,9 +239,9 @@ async function load(){
  state.companies=a.data||[];
  state.entries=b.data||[];
  const nextAdmin=!adminStatus.error&&adminStatus.data?.user_id===loadingUser;
- if(state.isAdmin!==nextAdmin){testArtLoaded=false;if(!nextAdmin){document.querySelectorAll('.tp-bp-test-tools,#tp-season-admin,#tp-bps-admin').forEach(el=>el.remove());seasonAdmin.reset();bpSeasonAdmin.reset();}}
+ if(state.isAdmin!==nextAdmin){testArtLoaded=false;if(!nextAdmin){document.querySelectorAll('.tp-bp-test-tools,#tp-season-admin,#tp-bps-admin,#tp-prestige-admin').forEach(el=>el.remove());seasonAdmin.reset();bpSeasonAdmin.reset();prestigeAdmin.reset();}}
  state.isAdmin=nextAdmin;
- await Promise.all([loadMenuPreferences(loadingUser),profile.load(loadingUser)]);
+ await Promise.all([loadMenuPreferences(loadingUser),profile.load(loadingUser),refreshPrestigeIcons(loadingUser)]);
  if(state.user?.id!==loadingUser)return;
  if(new URLSearchParams(location.search).has("ticket"))state.view="tickets";
  if(state.isAdmin){
@@ -244,7 +260,7 @@ async function load(){
  if(state.user?.id!==loadingUser)return;
  render();memberAvatars.refresh();
 }
-function showApp(user){if(state.user?.id!==user?.id){$("content").replaceChildren();state.view="dashboard";state.search="";state.filter="all";state.isAdmin=false;state.entries=[];state.companies=[];state.solutions=[];state.members=[];state.invites=[];state.inviteLink=null;state.gameProfile=null;state.gameEvents=[];state.ticketAwards=[];ticketAchievementItems=null;state.closedTickets=0;state.pushSubs=[];document.querySelectorAll('[data-view="admin"]').forEach(b=>b.hidden=true);ticketCenter.reset();challengeRequest++;battlePass=null;challengeReady=false;inventory=[];inventoryReady=false;inventoryBusy=false;inventoryCategory="auto";inventorySeason="all";testArt=null;testArtLoaded=false;testArtBusy=false;applyPremiumArt(document,null);applyEquipment(document,[]);adminCenter.reset();seasonAdmin.reset();bpSeasonAdmin.reset();resetShowcases();menuEditor.reset();cardViewer.reset();profile.reset();memberAvatars.reset();memberCosmetics.reset();profileRankReady=false;menuRevision++;menuPrefs=normalizeMenu();menuReady=false;resetMenuGroups(document);applyMenu(document,menuPrefs,false,"dashboard");trophyItems=[];trophyError=false;trophyFilter="all";trophyCategory="all";document.getElementById("tp-trophy-popup")?.remove()}state.user=user||null;readTrophyPrefs();$("auth").classList.toggle("hidden",!!user);$("app").classList.toggle("hidden",!user);if(user){profile.render();load().catch(fail);}else{state.companies=[];state.entries=[];state.isAdmin=false;state.invites=[];state.inviteLink=null;state.solutions=[];state.members=[];state.ticketAwards=[];ticketAchievementItems=null;state.closedTickets=0;state.pushSubs=[];state.gameProfile=null;state.gameEvents=[];}}
+function showApp(user){if(state.user?.id!==user?.id){$("content").replaceChildren();state.view="dashboard";state.search="";state.filter="all";state.isAdmin=false;state.entries=[];state.companies=[];state.solutions=[];state.members=[];state.invites=[];state.inviteLink=null;state.gameProfile=null;state.gameEvents=[];state.ticketAwards=[];ticketAchievementItems=null;state.closedTickets=0;state.pushSubs=[];document.querySelectorAll('[data-view="admin"]').forEach(b=>b.hidden=true);ticketCenter.reset();challengeRequest++;battlePass=null;challengeReady=false;inventory=[];inventoryReady=false;inventoryBusy=false;inventoryCategory="auto";inventorySeason="all";testArt=null;testArtLoaded=false;testArtBusy=false;applyPremiumArt(document,null);applyEquipment(document,[]);adminCenter.reset();seasonAdmin.reset();bpSeasonAdmin.reset();prestigeAdmin.reset();prestigeRequest++;prestigeState={revision:null,icons:{}};resetShowcases();menuEditor.reset();cardViewer.reset();profile.reset();memberAvatars.reset();memberCosmetics.reset();profileRankReady=false;menuRevision++;menuPrefs=normalizeMenu();menuReady=false;resetMenuGroups(document);applyMenu(document,menuPrefs,false,"dashboard");trophyItems=[];trophyError=false;trophyFilter="all";trophyCategory="all";document.getElementById("tp-trophy-popup")?.remove()}state.user=user||null;readTrophyPrefs();$("auth").classList.toggle("hidden",!!user);$("app").classList.toggle("hidden",!user);if(user){profile.render();load().catch(fail);}else{state.companies=[];state.entries=[];state.isAdmin=false;state.invites=[];state.inviteLink=null;state.solutions=[];state.members=[];state.ticketAwards=[];ticketAchievementItems=null;state.closedTickets=0;state.pushSubs=[];state.gameProfile=null;state.gameEvents=[];}}
 async function login(){
  const emailField=$("login-email"),passwordField=$("login-password");
  if(!emailField.reportValidity()||!passwordField.reportValidity())return;
@@ -482,14 +498,15 @@ function settings(personalOnly=false){
 function render(){if(!state.user)return;profile.render();applyEquipment(document,inventory);if(state.view!=="account"&&!allowedMenu(state.view,state.isAdmin))state.view="dashboard";ticketCenter.setMenuVisible(state.view==="tickets");document.querySelectorAll("[data-view]").forEach(b=>b.classList.toggle("active",b.dataset.view===state.view));const names={dashboard:"Übersicht",career:"Karriere",tickets:"Tickets",statistics:"Statistikcenter",inventory:"Inventar",admin:"Benutzerverwaltung",tasks:"Aufgaben",notes:"Notizen",solutions:"Lösungen",projects:"Projekte",documents:"Word-Dokumente",companies:"Firmen",settings:"Einstellungen",account:"Mein Konto"};
 $("page-title").textContent=names[state.view];const menuArt=$("page-menu-art");if(menuArt&&Object.hasOwn(names,state.view)){const src="./icons/hd-"+state.view+".svg";const actualSrc=state.view==="account"?"./icons/hd-settings.svg":["inventory","statistics"].includes(state.view)?"./icons/hd-"+state.view+".avif":src;menuArt.dataset.seasonOriginal=actualSrc;if(menuArt.getAttribute("src")!==actualSrc)menuArt.src=actualSrc;}applySeasonDesign(document,seasonDesign,state.view);$("new-entry").style.display=["account","settings","solutions","projects","documents","career","tickets","statistics","inventory","admin"].includes(state.view)?"none":"block";
 // Preserve the admin season editor while background refreshes run.
-if(state.view==="admin"&&state.isAdmin&&(seasonAdmin.editing()||bpSeasonAdmin.editing())&&$("tp-season-admin")){applyMenu(document,menuPrefs,state.isAdmin,state.view);return;}
+if(state.view==="admin"&&state.isAdmin&&(seasonAdmin.editing()||bpSeasonAdmin.editing()||prestigeAdmin.editing())&&$("tp-season-admin")){applyMenu(document,menuPrefs,state.isAdmin,state.view);return;}
 // Keep the actual dialog DOM, including editor selection and FileList, during background refresh.
 if(state.view==="tickets"&&ticketCenter.hasOpenDialog()){applyMenu(document,menuPrefs,state.isAdmin,state.view);return;}
-$("content").innerHTML=state.view==="dashboard"?dashboard():state.view==="career"?careerPage(state.gameProfile,state.gameEvents,esc,fmt,trophyCabinet(trophyItems,trophyFilter,trophyCategory,trophyFavorites,trophyError,trophySound)+ticketAwardsPanel(state.ticketAwards,state.closedTickets,ticketAchievementItems)+showcaseMarkup()):state.view==="inventory"?inventoryMarkup(inventory,inventoryReady,profileInfo(state.user,state.members,state.gameProfile).name,inventoryCategory,inventorySeason)+memberCosmetics.gallery(state.members,state.user.id)+testToolsMarkup(testArt,state.isAdmin,isTestBuild(cfg)):state.view==="admin"?seasonAdmin.page()+adminCenter.page()+bpSeasonAdmin.page():["tickets","statistics"].includes(state.view)?ticketCenter.page(state.view):state.view==="tasks"?entries("task"):state.view==="notes"?entries("note"):state.view==="solutions"?solutionResults():state.view==="projects"?features.projectsPage():state.view==="documents"?features.documentsPage():state.view==="companies"?companies():settings(state.view==="account");
+$("content").innerHTML=state.view==="dashboard"?dashboard():state.view==="career"?careerPage(state.gameProfile,state.gameEvents,esc,fmt,trophyCabinet(trophyItems,trophyFilter,trophyCategory,trophyFavorites,trophyError,trophySound)+ticketAwardsPanel(state.ticketAwards,state.closedTickets,ticketAchievementItems)+showcaseMarkup()):state.view==="inventory"?inventoryMarkup(inventory,inventoryReady,profileInfo(state.user,state.members,state.gameProfile).name,inventoryCategory,inventorySeason)+memberCosmetics.gallery(state.members,state.user.id)+testToolsMarkup(testArt,state.isAdmin,isTestBuild(cfg)):state.view==="admin"?seasonAdmin.page()+adminCenter.page()+prestigeAdmin.page()+bpSeasonAdmin.page():["tickets","statistics"].includes(state.view)?ticketCenter.page(state.view):state.view==="tasks"?entries("task"):state.view==="notes"?entries("note"):state.view==="solutions"?solutionResults():state.view==="projects"?features.projectsPage():state.view==="documents"?features.documentsPage():state.view==="companies"?companies():settings(state.view==="account");
+applyPrestigeIcons(document,prestigeState.icons);
 if(state.view==="career"){bindTrophies();bindShowcases();syncShowcases();}
 if(state.view==="tickets"){const deep=new URLSearchParams(location.search).get("ticket");ticketCenter.open(deep||"");if(deep){const url=new URL(location.href);url.searchParams.delete("ticket");history.replaceState(null,"",url)}}
 if(state.view==="statistics")ticketCenter.open();
-if(state.view==="admin"){adminCenter.open();seasonAdmin.open();bpSeasonAdmin.open();}
+if(state.view==="admin"){adminCenter.open();seasonAdmin.open();prestigeAdmin.open();bpSeasonAdmin.open();}
 applyMenu(document,menuPrefs,state.isAdmin,state.view);
 if($("tp-settings-menu"))$("tp-settings-menu").onclick=()=>{if(menuReady)menuEditor.open(menuPrefs);else {notice("Menüeinstellungen konnten noch nicht geladen werden.");load().catch(fail);}};
 const search=$("search");if(search)search.addEventListener("input",e=>{state.search=e.target.value;const pos=e.target.selectionStart;render();const n=$("search");n?.focus();n?.setSelectionRange(pos,pos);});
