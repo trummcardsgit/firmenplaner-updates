@@ -1,4 +1,4 @@
-name: RHTFLOW 2.1 Production PWA
+name: RHTFLOW Production PWA
 on:
   push:
     branches: [main]
@@ -15,7 +15,8 @@ concurrency:
   cancel-in-progress: true
 jobs:
   build:
-    runs-on: ubuntu-latest
+    # Chromium regression suite uses a Playwright-supported Ubuntu image.
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
@@ -33,16 +34,24 @@ jobs:
           node cloud/tests/tickets-smoke.mjs
           node cloud/tests/pwa-isolation-smoke.mjs
           node cloud/tests/recovery-smoke.mjs
-          npm install --prefix cloud --no-save --no-package-lock --no-audit --no-fund docx@9.15.3 jsdom@26.1.0 jszip@3.10.1
+          npm install --prefix cloud --no-save --no-package-lock --no-audit --no-fund docx@9.15.3 jsdom@26.1.0 jszip@3.10.1 playwright@1.58.2
           for f in cloud/tests/*-smoke.mjs; do node "$f"; done
       - name: Prepare full-resolution production branding
         run: |
           python3 -m pip install --user Pillow==11.3.0
           python3 cloud/prepare-production-branding.py
           node cloud/prepare-vendor.mjs cloud/public
+          node cloud/build-production-release.mjs
           node cloud/verify-production-build.mjs
           for f in cloud/public/*.js; do node --check "$f"; done
           touch cloud/public/.nojekyll
+      - name: Verify actual production release in Chromium
+        run: |
+          cloud/node_modules/.bin/playwright install --with-deps chromium
+          RHTFLOW_PRODUCTION_BUILD=1 node cloud/tests/avatar-frames-browser.mjs
+          RHTFLOW_PRODUCTION_BUILD=1 node cloud/tests/pwa-update-browser.mjs
+          RHTFLOW_PRODUCTION_BUILD=1 node cloud/tests/startup-theme-browser.mjs
+          node cloud/tests/pwa-isolation-smoke.mjs cloud/public/sw.js
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

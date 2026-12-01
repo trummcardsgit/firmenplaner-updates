@@ -4,13 +4,16 @@ import {readFileSync,statSync} from "node:fs";
 import {resolve,extname,sep} from "node:path";
 import {fileURLToPath} from "node:url";
 import {chromium} from "playwright";
-const root=fileURLToPath(new URL("../staging-preview/",import.meta.url));
+const production=process.env.RHTFLOW_PRODUCTION_BUILD==="1";
+const scope=production?"/firmenplaner-updates/":"/rhtflow-test/";
+const databaseHost=production?"ilmwoapvcluoravpsrjv.supabase.co":"cpycfxolqpidfjbhhsmr.supabase.co";
+const root=fileURLToPath(new URL(production?"../public/":"../staging-preview/",import.meta.url));
 const types={".html":"text/html; charset=utf-8",".js":"text/javascript; charset=utf-8",".css":"text/css; charset=utf-8",".json":"application/json",".webmanifest":"application/manifest+json",".svg":"image/svg+xml",".png":"image/png",".webp":"image/webp",".avif":"image/avif",".woff2":"font/woff2"};
 const server=createServer((req,res)=>{
  try{
   const path=new URL(req.url,"http://localhost").pathname;
-  if(!path.startsWith("/rhtflow-test/")){res.writeHead(404).end();return;}
-  const file=resolve(root,decodeURIComponent(path.slice("/rhtflow-test/".length)||"index.html"));
+  if(!path.startsWith(scope)){res.writeHead(404).end();return;}
+  const file=resolve(root,decodeURIComponent(path.slice(scope.length)||"index.html"));
   if(!file.startsWith(root.endsWith(sep)?root:root+sep)||!statSync(file).isFile()){res.writeHead(404).end();return;}
   res.writeHead(200,{"Content-Type":types[extname(file)]||"application/octet-stream","Cache-Control":"no-store"}).end(readFileSync(file));
  }catch{res.writeHead(404).end();}
@@ -29,7 +32,7 @@ try{
    await context.route("**/*",async route=>{
     const u=new URL(route.request().url());
     if(u.hostname==="127.0.0.1")return route.continue();
-    if(u.hostname!=="cpycfxolqpidfjbhhsmr.supabase.co")return route.abort();
+    if(u.hostname!==databaseHost)return route.abort();
     const headers={"access-control-allow-origin":"*","access-control-allow-methods":"GET,POST,OPTIONS","access-control-allow-headers":"*","content-type":"application/json"};
     if(route.request().method()==="OPTIONS")return route.fulfill({status:204,headers});
     if(u.pathname==="/rest/v1/rpc/tp_season_branding"){
@@ -56,7 +59,7 @@ try{
     }
     requestAnimationFrame(observe);
    });
-   await page.goto("http://127.0.0.1:"+server.address().port+"/rhtflow-test/",{waitUntil:"domcontentloaded"});
+   await page.goto("http://127.0.0.1:"+server.address().port+scope,{waitUntil:"domcontentloaded"});
    for(let i=0;i<100&&!started;i++)await new Promise(r=>setTimeout(r,50));
    assert.ok(started,"Actual app requested active season");
    await page.locator("#tp-startup-screen").waitFor({state:"visible"});
@@ -82,5 +85,5 @@ try{
    assert.deepEqual(errors,[],"No application script errors");
   }finally{unlock();await context.close();}
  }
- console.log("Chromium startup: actual staged application, delayed current season, first-paint gate, no theme/login flash, default season and explicit network-error fallback passed");
+ console.log("Chromium startup: actual release application, delayed current season, first-paint gate, no theme/login flash, default season and explicit network-error fallback passed");
 }finally{if(browser)await browser.close();await new Promise(r=>server.close(r));}

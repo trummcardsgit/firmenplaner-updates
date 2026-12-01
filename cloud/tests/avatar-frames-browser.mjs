@@ -5,13 +5,14 @@ import {resolve,extname,sep} from "node:path";
 import {fileURLToPath} from "node:url";
 import {chromium} from "playwright";
 const root=fileURLToPath(new URL(process.env.RHTFLOW_TEST_BUILD==="1"?"../staging-preview/":"../public/",import.meta.url));
-const release=process.env.RHTFLOW_TEST_BUILD==="1"?JSON.parse(readFileSync(resolve(root,"release.json"),"utf8")):null;
+const production=process.env.RHTFLOW_PRODUCTION_BUILD==="1";
+const release=process.env.RHTFLOW_TEST_BUILD==="1"||production?JSON.parse(readFileSync(resolve(root,"release.json"),"utf8")):null;
 const prefix=release?"rht-v"+release.version.replaceAll(".","")+"-":"";
 const index=readFileSync(resolve(root,"index.html"),"utf8");
 const styles=[...index.matchAll(/<link rel="stylesheet" href="([^"]+)">/g)].map(m=>m[1]);
 assert.equal(styles.at(-1),"./"+prefix+"avatar-frames.css");
 if(release){
- assert.ok(index.includes("RHTFLOW TEST "+release.version));
+ assert.ok(index.includes((production?"RHTFLOW ":"RHTFLOW TEST ")+release.version));
  assert.ok(index.includes('src="./'+release.entry+'"'));
  const worker=readFileSync(resolve(root,"sw.js"),"utf8");
  const app=readFileSync(resolve(root,release.entry),"utf8");
