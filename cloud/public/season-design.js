@@ -1,9 +1,46 @@
 import {colorLabels,defaults,colorKeys,cleanPalette,resolvePalette,applyPalette,presets,parsePalette,paletteJSON,isColor} from "./season-palette.js";
 import {paletteEditorMarkup,renderThemePreview} from "./season-preview.js";
+import {inspectWebp} from "./bp-art.js";
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 export const views={dashboard:"Übersicht",career:"Karriere",tickets:"Tickets",statistics:"Statistikcenter",inventory:"Inventar",tasks:"Aufgaben",notes:"Notizen",solutions:"Lösungen",projects:"Projekte",documents:"Word-Dokumente",companies:"Firmen",admin:"Benutzerverwaltung",settings:"Einstellungen"};
 export const assetLabels={logo:"RHTFLOW-Logo (Login und Seitenleiste)",appIcon:"App-Icon (PWA, Browser, Taskleiste)",background:"Oberflächen-Hintergrund",battlepass:"Battle-Pass-Hintergrund",space:"My Space – Menü-Icon",careercenter:"Karrierecenter – Menü-Icon",...views};
 const isImage=v=>typeof v==="string"&&v.length<=260000&&/^data:image\/webp;base64,[A-Za-z0-9+/]+={0,2}$/.test(v);
+// Keep the established server-side 260,000-character asset and 4 MB package limits.
+const backgroundKey=k=>k==="background"||k==="battlepass";
+const animatedBackgroundMax=190000,webpPrefix="data:image/webp;base64,";
+export function seasonBackgroundInfo(src){
+ if(!isImage(src))return null;
+ try{const bytes=Uint8Array.from(atob(src.slice(webpPrefix.length)),c=>c.charCodeAt(0));const info=inspectWebp(bytes);return info.animated?info:null;}catch{return null;}
+}
+export async function preserveAnimatedSeasonBackground(file,key){
+ if(!backgroundKey(key)||file?.type!=="image/webp")return null;
+ if(file.size>10000000)throw Error("Bilddatei ist zu groß.");
+ const bytes=new Uint8Array(await file.arrayBuffer()),info=inspectWebp(bytes);
+ if(!info.animated)return null;
+ if(bytes.length>animatedBackgroundMax)throw Error("Animierter Hintergrund ist zu groß. Bitte als animiertes WebP mit höchstens 190 KB optimieren. Die Animation wird nicht in ein Standbild umgewandelt.");
+ if(info.width>1920||info.height>1920||info.width*info.height>1920*1080||info.frames>600)throw Error("Animierter Hintergrund: maximal 1920 × 1080 Pixel (auch Hochformat), 600 Einzelbilder. Bitte extern optimieren.");
+ let binary="";for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));
+ const result=webpPrefix+btoa(binary);
+ if(!isImage(result))throw Error("Animierter Hintergrund überschreitet das Speicherlimit.");
+ return result;
+}
+// PNG and AVIF are supported as stills, not silently flattened animations.
+export function isUnsupportedAnimatedBackground(bytes,type){
+ const b=bytes instanceof Uint8Array?bytes:new Uint8Array(bytes),v=new DataView(b.buffer,b.byteOffset,b.byteLength);
+ const tag=i=>String.fromCharCode(...b.subarray(i,i+4));
+ if(type==="image/apng"||type==="image/gif")return true;
+ if(type==="image/png"&&b.length>=8&&b[0]===137&&tag(1)==="PNG\r"&&b[5]===10&&b[6]===26&&b[7]===10){
+  for(let p=8;p+12<=b.length;){const n=v.getUint32(p),end=p+12+n;if(end>b.length)break;if(tag(p+4)==="acTL")return true;if(tag(p+4)==="IEND")break;p=end;}
+ }
+ if(type==="image/avif"&&b.length>=16&&tag(4)==="ftyp"){
+  const end=Math.min(v.getUint32(0),b.length);
+  for(let p=8;p+4<=end;p+=4)if(p!==12&&tag(p)==="avis")return true;
+ }
+ return false;
+}
+function backgroundInfoMarkup(src){
+ const i=seasonBackgroundInfo(src);return i?'<small class="tp-season-animation-info">▶ Animation erhalten · '+i.frames+' Einzelbilder · '+(i.duration/1000).toLocaleString("de-AT",{maximumFractionDigits:2})+' s · '+(i.loop===0?"Endlosschleife":"Wiederholungen: "+i.loop)+' · '+(i.bytes/1000).toLocaleString("de-AT",{maximumFractionDigits:1})+' KB</small>':'';
+}
 export function cleanDesign(d){
  if(!d||typeof d!=="object")return null;
  return {name:String(d.name||"").slice(0,80),assets:Object.fromEntries(Object.keys(assetLabels).filter(k=>isImage(d.assets?.[k])).map(k=>[k,d.assets[k]])),palette:cleanPalette(d.palette)};
@@ -13,7 +50,7 @@ export function applySeasonDesign(doc,design,view){
  root.classList.toggle("tp-season-active",!!d);
  applyPalette(root,d?p:null);
  // Expose the same validated inventory menu asset to all current/future Battle Pass buttons.
- for(const k of ["background","battlepass","inventory"]){if(a[k])root.style.setProperty("--season-art-"+k,'url("'+a[k]+'")');else root.style.removeProperty("--season-art-"+k);}
+ for(const k of ["background","battlepass","inventory"]){const property="--season-art-"+k,src=a[k]?'url("'+a[k]+'")':"";if(root.style.getPropertyValue(property)!==src){if(src)root.style.setProperty(property,src);else root.style.removeProperty(property);}}
  root.classList.toggle("tp-season-background",!!a.background);root.classList.toggle("tp-season-battlepass",!!a.battlepass);
  for(const el of doc.querySelectorAll("img.brand,img.auth-logo")){
   if(!el.dataset.seasonDefault)el.dataset.seasonDefault=el.getAttribute("src");
@@ -53,7 +90,13 @@ export function encodeSeasonImage(img,key,canvas,target=importTarget){
 }
 function readImageFile(file){return new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=()=>reject(Error("Bilddatei konnte nicht gelesen werden."));r.readAsDataURL(file);});}
 export async function convertSeasonImage(file,key){
+ if(backgroundKey(key)&&["image/gif","image/apng"].includes(file?.type))throw Error("Bitte Animation als animiertes WebP hochladen (max. 190 KB). GIF/APNG werden nicht in Standbilder umgewandelt.");
  if(!file||file.size>10000000||!["image/png","image/jpeg","image/webp","image/avif"].includes(file.type))throw Error("Bitte PNG, JPG, WebP oder AVIF bis 10 MB wählen.");
+ if(backgroundKey(key)){
+  const animated=await preserveAnimatedSeasonBackground(file,key);
+  if(animated){await decodeImage(animated);return animated;}
+  if(["image/png","image/avif"].includes(file.type)&&isUnsupportedAnimatedBackground(await file.arrayBuffer(),file.type))throw Error("Bitte Animation als animiertes WebP hochladen (max. 190 KB). Die Originaldatei wurde nicht verändert.");
+ }
  const url=URL.createObjectURL(file);
  try{
   const img=await decodeImage(url);
@@ -71,7 +114,7 @@ const today=()=>{const p=Object.fromEntries(new Intl.DateTimeFormat("en",{timeZo
 const endMonth=d=>{const x=new Date(d+"T12:00:00Z");x.setUTCDate(x.getUTCDate()+30);return x.toISOString().slice(0,10);};
 export function seasonAdminMarkup(rows,draft=null,busy=false){
  const list=rows.map(r=>'<div class="tp-season-row"><div><b>'+esc(r.name)+'</b><small>'+esc(r.starts)+' bis '+esc(r.ends)+' (Ende exklusiv) · '+(r.published?"Veröffentlicht":"Entwurf")+'</small></div><button type="button" data-season-edit="'+Number(r.id)+'">Bearbeiten</button>'+(r.published?'<button type="button" data-season-disable="'+Number(r.id)+'">Deaktivieren</button>':'')+'</div>').join("");
- const editor=draft?'<form id="tp-season-form"><h3>'+esc(draft.id?"Design bearbeiten":"Neue Season")+'</h3><label>Name<input name="name" required maxlength="80" value="'+esc(draft.name)+'"></label><div class="tp-season-dates"><label>Start<input type="date" name="starts" required value="'+esc(draft.starts)+'"></label><label>Ende (00:00 Uhr)<input type="date" name="ends" required value="'+esc(draft.ends)+'"></label></div>'+paletteEditorMarkup(draft.palette)+'<h3>Grafiken</h3><p>Fehlende Grafiken verwenden das Originaldesign. PNG, JPG, WebP und AVIF bis 10 MB werden automatisch in WebP umgewandelt und bei Bedarf verkleinert. Transparenz bleibt erhalten. Keine externen URLs.</p><div class="tp-season-assets">'+Object.entries(assetLabels).map(([k,label])=>'<div><b>'+esc(label)+'</b><div class="tp-season-thumb" data-season-thumb="'+k+'">'+(draft.assets[k]?'<img alt="" src="'+draft.assets[k]+'">':'Standard')+'</div><input type="file" data-season-file="'+k+'" accept="image/png,image/jpeg,image/webp,image/avif" aria-label="'+esc(label)+'"><button type="button" data-season-clear="'+k+'">Standard verwenden</button></div>').join("")+'</div><label class="tp-ticket-check"><input type="checkbox" name="published"'+(draft.published?" checked":"")+'> Veröffentlichung für Zeitraum freigeben</label><div class="tp-season-actions"><button type="submit" class="primary">Speichern</button><button type="button" data-season-now>Jetzt aktivieren</button><button type="button" data-season-cancel>Abbrechen</button></div></form>':"";
+ const editor=draft?'<form id="tp-season-form"><h3>'+esc(draft.id?"Design bearbeiten":"Neue Season")+'</h3><label>Name<input name="name" required maxlength="80" value="'+esc(draft.name)+'"></label><div class="tp-season-dates"><label>Start<input type="date" name="starts" required value="'+esc(draft.starts)+'"></label><label>Ende (00:00 Uhr)<input type="date" name="ends" required value="'+esc(draft.ends)+'"></label></div>'+paletteEditorMarkup(draft.palette)+'<h3>Grafiken</h3><p>Fehlende Grafiken verwenden das Originaldesign. Statische PNG-, JPG-, WebP- und AVIF-Grafiken bis 10 MB werden bei Bedarf komprimiert. Für Oberflächen- und Battle-Pass-Hintergründe kannst du auch animierte WebP-Dateien hochladen. Animation, Einzelbilder, Dauer und Schleife bleiben unverändert. Keine externen URLs.</p><div class="tp-season-assets">'+Object.entries(assetLabels).map(([k,label])=>'<div><b>'+esc(label)+'</b><div class="tp-season-thumb" data-season-thumb="'+k+'">'+(draft.assets[k]?'<img alt="" src="'+draft.assets[k]+'">':'Standard')+'</div>'+(backgroundKey(k)?'<small>Animiertes WebP: max. 190 KB, Full HD (1920 × 1080, auch Hochformat), 600 Einzelbilder.</small>'+backgroundInfoMarkup(draft.assets[k]):'')+'<input type="file" data-season-file="'+k+'" accept="image/png,image/jpeg,image/webp,image/avif" aria-label="'+esc(label)+'"><button type="button" data-season-clear="'+k+'">Standard verwenden</button></div>').join("")+'</div><label class="tp-ticket-check"><input type="checkbox" name="published"'+(draft.published?" checked":"")+'> Veröffentlichung für Zeitraum freigeben</label><div class="tp-season-actions"><button type="submit" class="primary">Speichern</button><button type="button" data-season-now>Jetzt aktivieren</button><button type="button" data-season-cancel>Abbrechen</button></div></form>':"";
  return '<div class="tp-ticket-panel"><h2>Season-Verwaltung</h2><p>Designwechsel automatisch um 00:00 Uhr (Österreich). Bei Überschneidungen gilt der neueste Start, danach die zuletzt gespeicherte Version. Ohne aktive Season gilt Vice City. Battle-Pass-XP und Belohnungen bleiben unverändert.</p><button type="button" data-season-new>+ Neue Season</button>'+list+editor+(busy?'<p>Wird verarbeitet …</p>':'')+'</div>';
 }
 export function createSeasonAdmin({document,db,userId,isAdmin,notice,fail,onChange}){
@@ -100,7 +143,7 @@ export function createSeasonAdmin({document,db,userId,isAdmin,notice,fail,onChan
  else{await rpc("disable",id,row.revision);if(current(u,e)){draft=null;rows=await rpc("list");await onChange();notice("Design deaktiviert.");}}}catch(err){if(current(u,e))fail(err);}finally{if(current(u,e)){busy=false;draw();}}
  };
  el.oninput=ev=>{const x=ev.target;if(!draft||busy||!x.closest("#tp-season-form")||x.matches("[type=file],[data-season-json]"))return;if(x.dataset.seasonHex){const k=x.dataset.seasonHex;if(!isColor(x.value)){x.setAttribute("aria-invalid","true");return;}x.removeAttribute("aria-invalid");el.querySelector('[data-season-color="'+k+'"]').value=x.value;}else if(x.dataset.seasonColor){const y=el.querySelector('[data-season-hex="'+x.dataset.seasonColor+'"]');y.value=x.value;y.removeAttribute("aria-invalid");}fields();preview();};
- el.onchange=async ev=>{const input=ev.target,key=input.dataset.seasonFile;if(!key||!input.files?.[0]||busy||!draft||!isAdmin())return;fields();const u=userId(),e=epoch,target=draft;busy=true;try{const src=await convertSeasonImage(input.files[0],key);if(current(u,e)&&draft===target)draft.assets[key]=src;}catch(err){if(current(u,e))fail(err);}finally{if(current(u,e)){busy=false;draw();}}};
+ el.onchange=async ev=>{const input=ev.target,key=input.dataset.seasonFile;if(!key||!input.files?.[0]||busy||!draft||!isAdmin())return;fields();const u=userId(),e=epoch,target=draft,file=input.files[0];busy=true;draw();try{const src=await convertSeasonImage(file,key);if(current(u,e)&&draft===target){draft.assets[key]=src;if(backgroundKey(key)&&seasonBackgroundInfo(src))notice("Animierter Hintergrund unverändert übernommen. Bitte speichern.");}}catch(err){if(current(u,e))fail(err);}finally{if(current(u,e)){busy=false;draw();}}};
  el.onsubmit=ev=>{if(ev.target.id!=="tp-season-form")return;ev.preventDefault();ev.stopPropagation();if(ev.target.querySelector("[data-season-hex][aria-invalid=true]")){fail(Error("Bitte alle HEX-Farben korrigieren."));return;}fields();save();};
  }
  async function save(){if(!draft||busy||!isAdmin())return;const u=userId(),e=epoch;busy=true;draw();try{const {id,revision,name,starts,ends,published,assets,palette}=draft;await rpc("save",id??null,revision??null,{name,starts,ends,published,assets,palette});if(!current(u,e))return;draft=null;rows=await rpc("list");if(!current(u,e))return;await onChange();notice("Season gespeichert.");}catch(err){if(current(u,e))fail(err);}finally{if(current(u,e)){busy=false;draw();}}}

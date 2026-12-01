@@ -242,3 +242,6 @@ html.tp-season-active{--vc-pink:var(--season-accent,var(--season-ui-accent,#ff6b
 @media(prefers-reduced-motion:reduce){
  .tp-bp button.tp-bp-open-inventory{transition:none;transform:none}
 }
+
+/* Native animated WebP thumbnails retain their original timing and transparency. */
+.tp-season-animation-info{display:block;color:var(--season-ui-success,#73e3b2);font-weight:700;line-height:1.45;overflow-wrap:anywhere}
