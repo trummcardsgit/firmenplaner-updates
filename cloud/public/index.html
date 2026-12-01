@@ -1,9 +1,24 @@
-<!doctype html><html lang="de" hidden><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; script-src-attr 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://ilmwoapvcluoravpsrjv.supabase.co; font-src 'self'; connect-src 'self' https://ilmwoapvcluoravpsrjv.supabase.co wss://ilmwoapvcluoravpsrjv.supabase.co; worker-src 'self' blob:; manifest-src 'self'; media-src 'self' data: blob:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-src 'none'"><script src="./frame-guard.js"></script><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="rhtflow-version" content="2.2.20"><meta name="theme-color" content="#201735"><meta name="description" content="RHTFLOW – Aufgaben und Notizen für deine Firmen"><link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="./icons/icon-192.png"><link rel="apple-touch-icon" href="./icons/apple-touch-icon.png"><link rel="stylesheet" href="./styles.css"><link rel="stylesheet" href="./vice-city-theme.css"><link rel="stylesheet" href="./game-progression.css"><link rel="stylesheet" href="./tickets.css"><link rel="stylesheet" href="./admin.css">
+<!doctype html><html lang="de" hidden><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; script-src-attr 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://ilmwoapvcluoravpsrjv.supabase.co; font-src 'self'; connect-src 'self' https://ilmwoapvcluoravpsrjv.supabase.co wss://ilmwoapvcluoravpsrjv.supabase.co; worker-src 'self' blob:; manifest-src 'self'; media-src 'self' data: blob:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-src 'none'"><style>
+/* Critical first-paint styling must precede the script which reveals the root. */
+html[data-startup-pending],html[data-startup-pending] body{background:#121923!important;color:#f4f6fa!important}
+html[data-startup-pending] body>:not(#tp-startup-screen){visibility:hidden!important}
+#tp-startup-screen[hidden],#tp-startup-screen [hidden]{display:none!important}
+#tp-startup-screen{position:fixed;inset:0;z-index:2147483647;display:grid;place-items:center;overflow:auto;background:#121923;color:#f4f6fa;font-family:system-ui,-apple-system,sans-serif}
+#tp-startup-screen .tp-startup-content{display:grid;justify-items:center;gap:14px;width:min(100%,370px);padding:24px;text-align:center}
+#tp-startup-screen strong{font-size:clamp(25px,6vw,36px);font-weight:850;letter-spacing:.13em;color:#f4f6fa}
+#tp-startup-status{margin:0;color:#b9c3cf;font-size:14px;line-height:1.55}
+.tp-startup-spinner{width:26px;height:26px;border:2px solid #536071;border-top-color:#f4f6fa;border-radius:50%;animation:tp-startup-spin .9s linear infinite}
+#tp-startup-screen button{font:inherit;font-size:13px;border:1px solid #778493;border-radius:8px;color:#f4f6fa;background:#273545;padding:10px 14px;cursor:pointer}
+#tp-startup-screen .tp-startup-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
+@keyframes tp-startup-spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.tp-startup-spinner{animation:none}}
+</style><script src="./frame-guard.js"></script><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="rhtflow-version" content="2.2.21"><meta name="theme-color" content="#201735"><meta name="description" content="RHTFLOW – Aufgaben und Notizen für deine Firmen"><link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="./icons/icon-192.png"><link rel="apple-touch-icon" href="./icons/apple-touch-icon.png"><link rel="stylesheet" href="./styles.css"><link rel="stylesheet" href="./vice-city-theme.css"><link rel="stylesheet" href="./game-progression.css"><link rel="stylesheet" href="./tickets.css"><link rel="stylesheet" href="./admin.css">
 <link rel="stylesheet" href="./season-editor.css">
 <link rel="stylesheet" href="./profile-card-viewer.css">
 <link rel="stylesheet" href="./bp-studio.css">
 <link rel="stylesheet" href="./prestige-admin.css">
 <link rel="stylesheet" href="./avatar-frames.css"><title>RHTFLOW</title></head><body class="vice-city-theme">
+<div id="tp-startup-screen" aria-label="RHTFLOW wird gestartet"><div class="tp-startup-content"><strong>RHTFLOW</strong><div class="tp-startup-spinner" aria-hidden="true"></div><p id="tp-startup-status" role="status" aria-live="polite">Aktuelles Design wird geladen …</p><div class="tp-startup-actions"><button type="button" id="tp-startup-retry" hidden>Erneut versuchen</button><button type="button" id="tp-startup-default" hidden>Mit Standarddesign öffnen</button></div></div></div>
 <div id="toast" class="toast" role="status" aria-live="polite"></div><aside id="tp-pwa-update" class="tp-pwa-update" hidden aria-label="App-Update"><div><strong>RHTFLOW · App-Update</strong><p id="tp-pwa-update-status" role="status" aria-live="polite"></p></div><div class="tp-pwa-update-actions"><button type="button" class="primary" data-pwa-update-install hidden>Jetzt aktualisieren</button><button type="button" class="subtle" data-pwa-update-dismiss>Schließen</button></div></aside><div id="tp-xp-reward" class="tp-xp-reward hidden" role="status" aria-live="polite"></div><dialog id="tp-prestige-dialog" class="tp-prestige-dialog" aria-labelledby="tp-prestige-dialog-title">
  <h2 id="tp-prestige-dialog-title">Prestige starten?</h2>
  <p id="tp-prestige-dialog-message">Dein Level wird auf 1 zurückgesetzt. Gesammelte Gesamt-XP, Prestige-Abzeichen und deine Aufgaben bleiben erhalten.</p>
@@ -315,4 +330,4 @@
   <button type="button" role="menuitem" data-table-action="table-delete" class="tp-table-danger tp-table-delete-all">▤ Ganze Tabelle löschen</button>
  </div>
 </dialog>
-<script src="./config.js"></script><script src="./vendor/supabase-2.95.3.js"></script><script type="module" src="./pwa-update.js"></script><script type="module" src="./app.js"></script></body></html>
+<script src="./config.js"></script><script src="./vendor/supabase-2.95.3.js"></script><script type="module" src="./startup-screen.js"></script><script type="module" src="./pwa-update.js"></script><script type="module" src="./app.js"></script></body></html>
