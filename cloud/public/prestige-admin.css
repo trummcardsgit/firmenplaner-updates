@@ -1,0 +1,29 @@
+/* Career design studio, independent of the seasonal menu artwork. */
+.tp-prestige-studio-header{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
+.tp-prestige-studio-header small{color:var(--season-accent,#ff8ecb);font-weight:800;letter-spacing:1.5px}
+.tp-prestige-studio-header h2{margin:5px 0}
+.tp-pi-fields{min-width:0;padding:0;border:0;margin:16px 0 0}
+.tp-pi-toolbar,.tp-pi-actions{display:flex;gap:10px;justify-content:space-between;align-items:center;flex-wrap:wrap;margin:12px 0}
+.tp-pi-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,115px),1fr));gap:10px;margin-bottom:16px}
+.tp-pi-tile{min-width:0;display:grid;gap:6px;justify-items:center;align-content:start;padding:9px 5px;background:var(--season-surface,#302443);border:1px solid var(--season-border,#795787);border-radius:11px;color:var(--season-text,#f7efff)}
+.tp-pi-tile strong{font-size:.83rem;overflow-wrap:anywhere}
+.tp-pi-tile small{font-size:.71rem;color:var(--season-muted,#c8b7db)}
+.tp-pi-tile[aria-pressed=true]{border:2px solid var(--season-accent,#ff6bb6);box-shadow:0 0 9px var(--season-accent,#ff6bb6)}
+.tp-pi-tile-art{width:72px;height:72px;max-width:100%;display:block}
+.tp-pi-workspace{display:grid;grid-template-columns:minmax(210px,.8fr) minmax(0,1.3fr);gap:14px}
+.tp-pi-edit,.tp-pi-previews{display:grid;gap:12px;align-content:start;min-width:0;padding:14px;border:1px solid var(--season-border,#795787);border-radius:12px;background:var(--season-raised,#302443)}
+.tp-pi-edit h3,.tp-pi-previews h3{margin:0}
+.tp-pi-large{width:min(100%,220px);aspect-ratio:1;margin:auto;display:grid;place-items:center;border:1px solid var(--season-border,#795787);border-radius:12px;background:repeating-conic-gradient(#2b2932 0% 25%,#393640 0% 50%) 0 0/24px 24px}
+.tp-pi-large .tp-rank-art{width:100%;height:100%;object-fit:contain}
+.tp-pi-upload{display:grid;gap:6px}
+.tp-pi-upload input{max-width:100%;min-width:0}
+.tp-pi-edit small,.tp-pi-previews>small{font-size:.8rem;line-height:1.5;color:var(--season-muted,#c8b7db)}
+.tp-pi-hero{margin:0;padding:14px;min-width:0;overflow:hidden}
+.tp-pi-hero .tp-game-hero-main{min-width:0}
+.tp-pi-hero h2{font-size:clamp(1.05rem,3vw,1.6rem)}
+.tp-pi-mini{display:flex;margin:0;padding:9px;min-width:0}
+.tp-pi-lock-preview{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.tp-pi-lock-preview .tp-prestige-badge{align-items:center;min-height:100px}
+.tp-pi-actions{justify-content:flex-end}
+@media(max-width:850px){.tp-pi-workspace{grid-template-columns:1fr}}
+@media(max-width:540px){.tp-pi-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.tp-pi-tile-art{width:55px;height:55px}.tp-pi-edit,.tp-pi-previews{padding:10px}.tp-pi-hero .tp-game-rank-seal{width:65px;height:65px}}
