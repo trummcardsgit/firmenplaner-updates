@@ -35,13 +35,13 @@ globalThis.document=ui.window.document;globalThis.FormData=ui.window.FormData;
 ui.window.HTMLDialogElement.prototype.showModal=function(){this.setAttribute("open","")};
 ui.window.HTMLDialogElement.prototype.close=function(){this.removeAttribute("open")};
 const fixture={tp_tickets:[
- {id:1,title:"Editable",description:"Original",status:"accepted",creator_id:"a",assignee_id:"a",company_id:"c",priority:"normal"},
+ {id:1,title:"Editable",description:"Original",status:"accepted",creator_id:"a",assignee_id:"a",company_id:"c",priority:"normal",work_category:"Softline"},
  {id:2,title:"Closed",description:"Completed",status:"closed",creator_id:"a",assignee_id:"a",company_id:"c"},
  {id:3,title:"Foreign",description:"Other",status:"open",creator_id:"b",company_id:"c"}
 ],tp_companies:[{id:"c",name:"CI"},{id:"d",name:"Neue Firma"}],tp_members:[{user_id:"a",active:true,display_name:"A"}],tp_ticket_events:[]};
 let calls=[];
 const db={from(table){return {select(){return this},eq(){return this},order(){return this},async range(){return {data:fixture[table]||[]}}}},
- async rpc(fn,args){calls.push({fn,args});if(fn==="tp_edit_ticket"){Object.assign(fixture.tp_tickets[0],{title:args.p_title,company_id:args.p_company,priority:args.p_priority,description:args.p_description});fixture.tp_ticket_events.push({ticket_id:1,kind:"description_edited",message:"Edited"});}
+ async rpc(fn,args){calls.push({fn,args});if(fn==="tp_edit_ticket"){Object.assign(fixture.tp_tickets[0],{title:args.p_title,company_id:args.p_company,priority:args.p_priority,description:args.p_description,work_category:args.p_work_category});fixture.tp_ticket_events.push({ticket_id:1,kind:"description_edited",message:"Edited"});}
  if(fn==="tp_ticket_comment")fixture.tp_ticket_events.push({ticket_id:1,kind:"comment",message:args.p_message});return {data:null};}};
 const timer=globalThis.setInterval;globalThis.setInterval=()=>0;
 const center=createTicketCenter({db,userId:()=>"a",isAdmin:()=>false,notice(){},fail(e){throw e}});
@@ -54,14 +54,14 @@ assert.equal(document.querySelector('[data-ticket-id="3"] [data-tp-action="edit-
 document.querySelector('[data-ticket-id="1"] [data-tp-action="edit-description"]').click();
 let form=document.querySelector("#tp-ticket-local-form");
 assert.equal(form.querySelector("[contenteditable=true]").textContent,"Original");
-assert.equal(form.elements.title.value,"Editable");assert.equal(form.elements.company.value,"c");assert.equal(form.elements.priority.value,"normal");
-form.elements.title.value="Neuer Titel";form.elements.company.value="d";form.elements.priority.value="urgent";
+assert.equal(form.elements.title.value,"Editable");assert.equal(form.elements.company.value,"c");assert.equal(form.elements.priority.value,"normal");assert.equal(form.elements.work_category.value,"Softline");
+form.elements.title.value="Neuer Titel";form.elements.company.value="d";form.elements.priority.value="urgent";form.elements.work_category.value="IT";
 form.querySelector("[contenteditable=true]").innerHTML='<div data-rich-row class="tp-rich-line"><span class="tp-rich-body"><b>New</b></span></div><div data-rich-row class="tp-rich-check"><input type="checkbox" checked><span class="tp-rich-body">Done</span></div>';
 form.dispatchEvent(new ui.window.Event("submit",{bubbles:true,cancelable:true}));
 await new Promise(r=>setTimeout(r,0));
-assert.deepEqual(calls[0],{fn:"tp_edit_ticket",args:{p_ticket:"1",p_title:"Neuer Titel",p_company:"d",p_priority:"urgent",p_description:"[[b]]New[[/b]]\n- [x] Done",p_expected:{title:"Editable",company_id:"c",priority:"normal",description:"Original"}}});
+assert.deepEqual(calls[0],{fn:"tp_edit_ticket",args:{p_ticket:"1",p_title:"Neuer Titel",p_company:"d",p_priority:"urgent",p_description:"[[b]]New[[/b]]\n- [x] Done",p_expected:{title:"Editable",company_id:"c",priority:"normal",description:"Original",work_category:"Softline"},p_work_category:"IT"}});
 assert.match(document.querySelector('[data-ticket-id="1"] .tp-ticket-description').innerHTML,/<strong>New<\/strong>/);
-assert.equal(document.querySelector('[data-ticket-id="1"] h3').textContent,"Neuer Titel");assert.equal(document.querySelector('[data-ticket-id="1"] .tp-ticket-company').textContent,"Neue Firma");assert.equal(document.querySelector('[data-ticket-id="1"] .tp-ticket-priority').textContent,"Dringend");
+assert.equal(document.querySelector('[data-ticket-id="1"] h3').textContent,"Neuer Titel");assert.equal(document.querySelector('[data-ticket-id="1"] .tp-ticket-company').textContent,"Neue Firma");assert.equal(document.querySelector('[data-ticket-id="1"] .tp-ticket-priority').textContent,"Dringend");assert.equal(document.querySelector('[data-ticket-id="1"] .tp-work-category').textContent,"IT");
 document.querySelector('[data-ticket-id="1"] [data-tp-action="comment"]').click();
 form=document.querySelector("#tp-ticket-local-form");assert.ok(form.querySelector("[data-rich-command=check]"));
 form.querySelector("[contenteditable=true]").innerHTML='<div data-rich-row class="tp-rich-line"><span class="tp-rich-body"><u>Note</u></span></div><div data-rich-row class="tp-rich-check"><input type="checkbox"><span class="tp-rich-body">Todo</span></div>';
