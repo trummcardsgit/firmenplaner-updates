@@ -57,9 +57,22 @@ self.addEventListener("push",event=>{
   const intended=new URL(String(payload.url||""),scopeURL);
   if(intended.origin===scopeURL.origin && intended.pathname.startsWith(scopeURL.pathname))url=intended.href;
  }catch{}
- const title=String(payload.title||"RHTFLOW – Erinnerung").slice(0,140);
+ // Structured ticket payloads are rendered consistently, including after app updates.
+ const priorityLabels={low:"🟢 Niedrig",normal:"🔵 Normal",high:"🟠 Hoch",urgent:"🔴 Dringend"};
+ const ticket=payload.ticket;
+ let title=String(payload.title||"RHTFLOW – Erinnerung").slice(0,140);
+ let body=String(payload.body||"Du hast eine Aufgabe.").slice(0,300);
+ const isLegacyTicket=new URL(url).searchParams.has("ticket")||String(payload.tag||"").startsWith("tp-ticket-");
+ if(payload.type==="ticket"&&ticket&&/^\d+$/.test(String(ticket.id))&&typeof ticket.company==="string"&&ticket.company.trim()&&typeof ticket.title==="string"&&ticket.title.trim()&&Object.hasOwn(priorityLabels,ticket.priority)){
+  title=ticket.company.replace(/\s+/gu," ").trim().slice(0,140);
+  body=ticket.title.replace(/\s+/gu," ").trim().slice(0,200)+"\nPriorität: "+priorityLabels[ticket.priority];
+  const target=new URL(SCOPE.href);target.searchParams.set("ticket",String(ticket.id));url=target.href;
+ }else if(isLegacyTicket){
+  // Old in-flight pushes contain no company/title/priority. Do not expose their legacy #ID.
+  title="RHTFLOW";body="Ticket in RHTFLOW öffnen";
+ }
  event.waitUntil(self.registration.showNotification(title,{
-  body:String(payload.body||"Du hast eine Aufgabe.").slice(0,300),
+  body,
   icon:"./icons/icon-192.png",badge:"./icons/icon-192.png",
   tag:CACHE_PREFIX+String(payload.tag||"reminder"),
   timestamp:Date.now(),
@@ -73,8 +86,10 @@ self.addEventListener("notificationclick",event=>{
   const windows=await clients.matchAll({type:"window",includeUncontrolled:true});
   for(const client of windows){
    if(ownRequest(client.url)){
-    if("navigate" in client) await client.navigate(url).catch(()=>{});
-    return client.focus();
+    if(client.url===url)return client.focus();
+    if("navigate" in client){try{const navigated=await client.navigate(url);if(navigated)return navigated.focus();}catch{}}
+    // If navigation fails, open the exact scoped ticket instead of focusing an unrelated view.
+    continue;
    }
   }
   return clients.openWindow(url);
