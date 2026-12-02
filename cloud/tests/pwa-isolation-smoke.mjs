@@ -36,6 +36,6 @@ for(const [own,other] of [["/firmenplaner-updates/","/rhtflow-test/"],["/rhtflow
  await call("push",{data:{json:()=>({url:origin+other,tag:"same-tag"})}});
  assert.equal(notified[0].data.url,origin+own);assert.equal(notified[0].tag,prefix+"same-tag");
  await call("notificationclick",{notification:{close(){},data:{url:origin+other}}});
- assert.deepEqual(focused,[origin+own,"own"]);assert.equal(opened.length,0);
+ assert.deepEqual(focused,["own"]);assert.equal(opened.length,0);
 }
 console.log("PWA isolation: distinct TEST app identity, legacy season manifest repair, production identity preserved, cache ownership, offline fallback, cross-app fetch and push tested");

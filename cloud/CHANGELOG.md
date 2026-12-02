@@ -1,0 +1,14 @@
+# RHTFLOW Changelog
+
+## 2.2.33 – Ticket Experience (TEST)
+
+- Ticket-Erstellung und -Bearbeitung: breiter responsiver Dialog, zweispaltige Metadaten auf Desktop/Tablet, größerer Texteditor; einspaltig auf kleinen Geräten.
+- Ticketübersicht: Sortierung nach Erstellungsdatum (neu/alt) und Priorität (hoch/niedrig), sofortige Anwendung, Speicherung über persönliche Filter.
+- Kommentare: Erhalt von Zeilenumbrüchen, Leerzeilen, Absätzen, Einrückungen, Listen und unterstützten Formatierungen. Bestehende gespeicherte Texte bleiben unverändert und werden sicher gerendert.
+- Ticket-Push: Firmenname, Titel und farbige Prioritätskennzeichnung statt sichtbarer Ticketnummer; alle Ticket-Ereignisse und verknüpfte Aufgabenerinnerungen; sichere Weiterleitung zur jeweiligen App-Umgebung.
+- TEST-Datenbank: additive Sortierpräferenz, unveränderte Kommentartexte, bestehende Push-Test-Ratenbegrenzung aus der Repository-Baseline.
+- Deployment: TEST-only. Produktivsystem unverändert.
+
+## 2.2.32 – Inline-Checklisten (TEST)
+
+- Checkboxen direkt auf Ticketkarten setzen und entfernen, mit automatischer Speicherung und Schutz vor parallelen Überschreibungen.
