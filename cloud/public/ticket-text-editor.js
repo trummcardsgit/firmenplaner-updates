@@ -14,6 +14,17 @@ function legacyInline(s,depth=0){
  return out+escape(s.slice(pos));
 }
 const checkPattern=/^(\s*(?:-\s+)?\[)([ xX])(\]\s*)(.*)$/;
+// Toggle only the marker character in the original text, without serializing rich markup.
+export function setTicketCheckState(value,line,checked){
+ if(typeof value!=="string"||!Number.isSafeInteger(line)||line<0||typeof checked!=="boolean")return null;
+ const parts=value.split(/(\r?\n)/),index=line*2;
+ if(index>=parts.length)return null;
+ const match=parts[index].match(checkPattern);
+ if(!match)return null;
+ if((match[2].toLowerCase()==="x")===checked)return value;
+ parts[index]=match[1]+(checked?"x":" ")+match[3]+match[4];
+ return parts.join("");
+}
 export function ticketTextHtml(value,interactive=false){
  return String(value??"").split(/\r?\n/).map((line,i)=>{
   const check=line.match(checkPattern);

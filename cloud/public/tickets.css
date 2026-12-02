@@ -252,3 +252,10 @@ html.tp-season-active{--vc-pink:var(--season-accent,var(--season-ui-accent,#ff6b
 .vice-city-theme #tp-mobile-menu-groups [data-group-panel="management"] :is(.tp-nav-icon,.tp-ticket-nav,.tp-enterprise-menu-icon,.tp-season-nav-icon){display:block;width:30px;height:30px;flex:0 0 30px;object-fit:contain}
 #tp-mobile-menu-groups .tp-nav-icon--settings{background:url("./icons/nav-settings.webp") center/contain no-repeat}
 .tp-theme-management-children{display:grid;gap:4px;padding:4px 0 6px 12px;border-left:1px solid var(--season-ui-accent,#bd83c9);margin-left:10px;color:var(--season-ui-muted,#cab2d8)}
+
+/* Inline ticket checklist: retain the season accent and make completion easy to see. */
+.tp-ticket-description input[data-check-line]{cursor:pointer;width:20px;height:20px;flex-basis:20px}
+.tp-ticket-description input[data-check-line]:disabled{cursor:wait;opacity:.65}
+.tp-ticket-description .tp-rich-check input:checked+span{text-decoration:line-through;color:var(--season-ui-muted,#cab2d8)}
+.tp-ticket-description input[data-check-line]:focus-visible{outline:2px solid var(--season-ui-accent,#b47adf);outline-offset:3px}
+.tp-checklist-autosave{display:block;color:var(--season-ui-muted,#cab2d8);font-size:.78rem;margin:5px 0 8px}

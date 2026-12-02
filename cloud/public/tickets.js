@@ -1,7 +1,7 @@
 import {memberLabel} from "./profile-avatar.js";
 import {validWorkCategory,workCategory,workCategoryField,workCategoryBadge} from "./work-categories.js";
 import {timerMarkup,duration,secondsFor,analyticsMarkup} from "./rhtflow-21.js";
-import {ticketTextHtml,canEditTicketDescription,ticketEditorMarkup,mountTicketEditor,syncTicketEditor} from "./ticket-text-editor.js";
+import {ticketTextHtml,canEditTicketDescription,ticketEditorMarkup,mountTicketEditor,syncTicketEditor,setTicketCheckState} from "./ticket-text-editor.js";
 import {applyTicketOrder,normalizeTicketOrder,ticketMenuItems} from "./menu-preferences.js";
 import {defaultTicketFilters,normalizeTicketFilters,readTicketFilters} from "./ticket-filter-preferences.js";
 import {attachmentAccept,validateAttachments,uploadAttachments,canAttach} from "./ticket-attachments.js";
@@ -31,6 +31,9 @@ export const ticketCategories=[["all","All Tickets"],["open","Open Tickets"],["m
 export function createTicketCenter({db,userId,isAdmin,notice,fail,refreshApp,ticketOrder=()=>[],customizeOrder=()=>{}}){
  let data=null,tab="all",firm="",status="open",search="",busy=false,epoch=0,focusId="",polling=false,menuVisible=false,stats={days:"30",company:"",scope:"mine"};
  let preferences=new Map(),prefsReady=false,prefsSaving=false,prefsGeneration=0,restorePending=true;
+ let checkSave=null;
+ const isChecklistSaving=()=>checkSave!==null;
+ const editExpected=t=>({title:t.title,company_id:t.company_id,priority:t.priority,description:t.description,work_category:workCategory(t.work_category)});
  const pageSize=500;
  function currentFilters(){return normalizeTicketFilters({company_filter:firm,status_filter:status,search_filter:search},data?.companies||[]);}
  function restoreFilters(){const p=normalizeTicketFilters(preferences.get(tab)||(tab==="my"?{...defaultTicketFilters(),status_filter:"accepted"}:defaultTicketFilters()),data?.companies||[]);firm=p.company_filter;status=p.status_filter;search=p.search_filter;focusId="";}
@@ -86,9 +89,9 @@ export function createTicketCenter({db,userId,isAdmin,notice,fail,refreshApp,tic
   const button=e.target.closest("[data-ticket-category]");
   if(button)selectCategory(button.dataset.ticketCategory);
  });
- function reset(){stats={days:"30",company:"",scope:"mine"};epoch++;prefsGeneration++;preferences=new Map();prefsReady=false;prefsSaving=false;restorePending=true;focusId="";data=null;tab="all";firm="";status="open";search="";busy=false;setMenuVisible(false)}
+ function reset(){stats={days:"30",company:"",scope:"mine"};epoch++;prefsGeneration++;preferences=new Map();prefsReady=false;prefsSaving=false;restorePending=true;focusId="";data=null;tab="all";firm="";status="open";search="";busy=false;checkSave=null;setMenuVisible(false)}
  async function read(background=false){
-  if(hasOpenDialog())return;
+  if(hasOpenDialog()||isChecklistSaving())return;
   const u=uid(),token=++epoch;if(!u)return;const filterRevision=prefsGeneration;
   const names=["tp_tickets","tp_ticket_candidates","tp_members","tp_companies","tp_ticket_events","tp_ticket_notifications","tp_ticket_task_links","tp_ticket_time_sessions","tp_solutions"];
   const keys=["tickets","candidates","members","companies","events","notifications","taskLinks","times","publishedSolutions"];
@@ -133,10 +136,10 @@ export function createTicketCenter({db,userId,isAdmin,notice,fail,refreshApp,tic
   }
  }
  function page(mode="tickets"){return '<section id="tp-ticket-root" data-mode="'+(mode==="statistics"?"statistics":"tickets")+'" class="tp-ticket-center"><p>Daten werden geladen …</p></section>'}
- function error(e){if(hasOpenDialog()){console.warn("Ticket refresh failed while dialog open",e);return;}if(root())root().innerHTML='<div class="tp-ticket-panel"><p>Ticket-Center nicht verfügbar. Die Enterprise-Datenbank muss eingerichtet sein.</p><button type="button" id="tp-ticket-retry">Erneut laden</button></div>';document.getElementById("tp-ticket-retry")?.addEventListener("click",()=>open());fail(e)}
- function open(id=""){if(hasOpenDialog())return Promise.resolve();if(id){restorePending=false;focusId=String(id);tab="all";firm="";status="";search=""}syncMenu();if(data)draw();return read().catch(error)}
+ function error(e){if(hasOpenDialog()||isChecklistSaving()){console.warn("Ticket refresh failed while dialog open",e);return;}if(root())root().innerHTML='<div class="tp-ticket-panel"><p>Ticket-Center nicht verfügbar. Die Enterprise-Datenbank muss eingerichtet sein.</p><button type="button" id="tp-ticket-retry">Erneut laden</button></div>';document.getElementById("tp-ticket-retry")?.addEventListener("click",()=>open());fail(e)}
+ function open(id=""){if(hasOpenDialog()||isChecklistSaving())return Promise.resolve();if(id){restorePending=false;focusId=String(id);tab="all";firm="";status="";search=""}syncMenu();if(data)draw();return read().catch(error)}
  function draw(){
-  const el=root();if(!el||!data||hasOpenDialog())return;
+  const el=root();if(!el||!data||hasOpenDialog()||isChecklistSaving())return;
   if(el.dataset.mode==="statistics"){
    el.innerHTML=analyticsMarkup(data,uid(),isAdmin(),stats);
    for(const [id,key] of [["tp21-period","days"],["tp21-company","company"],["tp21-scope","scope"]])el.querySelector("#"+id).onchange=e=>{stats={...stats,[key]:e.target.value};draw();};
@@ -159,7 +162,7 @@ export function createTicketCenter({db,userId,isAdmin,notice,fail,refreshApp,tic
    const edit=canEditTicketDescription(t,uid(),isAdmin(),cs);
    const events=data.events.filter(e=>String(e.ticket_id)===String(t.id));
    const history=events.filter(e=>e.kind!=="comment");
-   return '<article data-ticket-id="'+esc(t.id)+'" class="tp-ticket-panel tp-ticket-card '+esc(t.priority)+'"><div class="tp-ticket-head"><div class="tp-ticket-identity"><small class="tp-ticket-number">#'+esc(t.id)+'</small><strong class="tp-ticket-company">'+esc(company(t.company_id))+'</strong></div><span class="tp-ticket-head-actions">'+(edit?'<button type="button" class="tp-ticket-edit-description" data-tp-action="edit-description" data-id="'+esc(t.id)+'" title="Ticket bearbeiten" aria-label="Ticket bearbeiten">✎</button>':'')+'<span class="tp-ticket-priority">'+esc(priorities[t.priority]||t.priority)+'</span></span></div><h3>'+esc(t.title)+'</h3>'+workCategoryBadge(t.work_category)+(t.recurring_series_id?'<span class="tp-recurring-badge">↻ Wiederkehrendes Ticket · '+esc(t.recurring_occurrence||"")+'</span>':"")+'<div class="tp-ticket-description tp-rich-content">'+ticketTextHtml(t.description)+'</div>'+timerMarkup(t,data.times||[],uid())+'<div class="tp-ticket-meta"><b>'+esc(statuses[t.status]||t.status)+'</b><span>Erstellt von: '+person(t.creator_id)+'</span><span>'+esc(date(t.created_at))+'</span>'+(t.assignee_id?'<span>Bearbeiter: '+person(t.assignee_id)+'</span>':'')+'</div>'+ticketCommentsMarkup(events,person)+'<details><summary>Zuweisungen und Verlauf</summary>'+cs.map(c=>'<p>'+person(c.user_id)+' · '+esc(({pending:"Wartet",accepted:"Angenommen",declined:"Abgelehnt",withdrawn:"Anderweitig vergeben"})[c.response]||c.response)+'</p>').join("")+history.map(e=>'<div class="tp-ticket-event"><small>'+esc(date(e.created_at))+' · '+(e.actor_id?person(e.actor_id):"System")+' · '+esc(({created:"Erstellt",accepted:"Angenommen",declined:"Abgelehnt",closed:"Abgeschlossen",ticket_edited:"Ticketdaten bearbeitet",description_edited:"Beschreibung bearbeitet",five_day_reminder:"5-Tage-Erinnerung"})[e.kind]||e.kind)+'</small><div class="tp-rich-content">'+esc(e.message)+'</div></div>').join("")+'</details>'+(t.resolution?'<div class="tp-ticket-resolution"><b>Lösung</b><p>'+esc(t.resolution)+'</p></div>':'')+'<div class="tp-ticket-actions">'+(can?'<button type="button" data-tp-action="accept" data-id="'+esc(t.id)+'">✓ Annehmen</button><button type="button" data-tp-action="decline" data-id="'+esc(t.id)+'">× Ablehnen</button>':'')+(finish?'<button type="button" data-tp-action="close" data-id="'+esc(t.id)+'">Ticket abschließen</button>':'')+(t.status==="accepted"&&t.assignee_id===uid()?'<button type="button" data-tp-action="task" data-id="'+esc(t.id)+'" '+(imported?'disabled':'')+'>'+(imported?'Als Aufgabe übernommen':'Als Aufgabe übernehmen')+'</button>':'')+(t.status==="closed"&&(t.assignee_id===uid()||isAdmin())?(published?'<span class="pill green" role="status">✓ In Lösungsdatenbank übernommen</span>':'<button type="button" data-tp-action="publish" data-id="'+esc(t.id)+'">In Lösungsdatenbank übernehmen</button>'):'')+(comment?'<button type="button" data-tp-action="comment" data-id="'+esc(t.id)+'">Kommentar hinzufügen</button>':'')+((t.status!=="closed"&&(t.creator_id===uid()||t.assignee_id===uid()||isAdmin()))?'<button type="button" data-tp-action="reassign" data-id="'+esc(t.id)+'">Weiterleiten</button>':'')+(t.recurring_series_id&&t.creator_id===uid()?'<button type="button" data-tp-action="stop-recurring" data-id="'+esc(t.id)+'">Wiederholung beenden</button>':"")+'<button type="button" data-tp-action="files" data-id="'+esc(t.id)+'">📎 Anhänge</button>'+'</div></article>';
+   return '<article data-ticket-id="'+esc(t.id)+'" class="tp-ticket-panel tp-ticket-card '+esc(t.priority)+'"><div class="tp-ticket-head"><div class="tp-ticket-identity"><small class="tp-ticket-number">#'+esc(t.id)+'</small><strong class="tp-ticket-company">'+esc(company(t.company_id))+'</strong></div><span class="tp-ticket-head-actions">'+(edit?'<button type="button" class="tp-ticket-edit-description" data-tp-action="edit-description" data-id="'+esc(t.id)+'" title="Ticket bearbeiten" aria-label="Ticket bearbeiten">✎</button>':'')+'<span class="tp-ticket-priority">'+esc(priorities[t.priority]||t.priority)+'</span></span></div><h3>'+esc(t.title)+'</h3>'+workCategoryBadge(t.work_category)+(t.recurring_series_id?'<span class="tp-recurring-badge">↻ Wiederkehrendes Ticket · '+esc(t.recurring_occurrence||"")+'</span>':"")+'<div class="tp-ticket-description tp-rich-content">'+ticketTextHtml(t.description,edit)+'</div>'+(edit&&String(t.description??"").split(/\r?\n/).some((_,i)=>setTicketCheckState(t.description,i,true)!==null)?'<small class="tp-checklist-autosave" role="status">Checkliste · automatisch gespeichert</small>':'')+timerMarkup(t,data.times||[],uid())+'<div class="tp-ticket-meta"><b>'+esc(statuses[t.status]||t.status)+'</b><span>Erstellt von: '+person(t.creator_id)+'</span><span>'+esc(date(t.created_at))+'</span>'+(t.assignee_id?'<span>Bearbeiter: '+person(t.assignee_id)+'</span>':'')+'</div>'+ticketCommentsMarkup(events,person)+'<details><summary>Zuweisungen und Verlauf</summary>'+cs.map(c=>'<p>'+person(c.user_id)+' · '+esc(({pending:"Wartet",accepted:"Angenommen",declined:"Abgelehnt",withdrawn:"Anderweitig vergeben"})[c.response]||c.response)+'</p>').join("")+history.map(e=>'<div class="tp-ticket-event"><small>'+esc(date(e.created_at))+' · '+(e.actor_id?person(e.actor_id):"System")+' · '+esc(({created:"Erstellt",accepted:"Angenommen",declined:"Abgelehnt",closed:"Abgeschlossen",ticket_edited:"Ticketdaten bearbeitet",description_edited:"Beschreibung bearbeitet",five_day_reminder:"5-Tage-Erinnerung"})[e.kind]||e.kind)+'</small><div class="tp-rich-content">'+esc(e.message)+'</div></div>').join("")+'</details>'+(t.resolution?'<div class="tp-ticket-resolution"><b>Lösung</b><p>'+esc(t.resolution)+'</p></div>':'')+'<div class="tp-ticket-actions">'+(can?'<button type="button" data-tp-action="accept" data-id="'+esc(t.id)+'">✓ Annehmen</button><button type="button" data-tp-action="decline" data-id="'+esc(t.id)+'">× Ablehnen</button>':'')+(finish?'<button type="button" data-tp-action="close" data-id="'+esc(t.id)+'">Ticket abschließen</button>':'')+(t.status==="accepted"&&t.assignee_id===uid()?'<button type="button" data-tp-action="task" data-id="'+esc(t.id)+'" '+(imported?'disabled':'')+'>'+(imported?'Als Aufgabe übernommen':'Als Aufgabe übernehmen')+'</button>':'')+(t.status==="closed"&&(t.assignee_id===uid()||isAdmin())?(published?'<span class="pill green" role="status">✓ In Lösungsdatenbank übernommen</span>':'<button type="button" data-tp-action="publish" data-id="'+esc(t.id)+'">In Lösungsdatenbank übernehmen</button>'):'')+(comment?'<button type="button" data-tp-action="comment" data-id="'+esc(t.id)+'">Kommentar hinzufügen</button>':'')+((t.status!=="closed"&&(t.creator_id===uid()||t.assignee_id===uid()||isAdmin()))?'<button type="button" data-tp-action="reassign" data-id="'+esc(t.id)+'">Weiterleiten</button>':'')+(t.recurring_series_id&&t.creator_id===uid()?'<button type="button" data-tp-action="stop-recurring" data-id="'+esc(t.id)+'">Wiederholung beenden</button>':"")+'<button type="button" data-tp-action="files" data-id="'+esc(t.id)+'">📎 Anhänge</button>'+'</div></article>';
   }).join("")||'<p class="tp-ticket-panel">Keine Tickets in dieser Ansicht.</p>')+'</div><dialog id="tp-ticket-dialog" class="tp-ticket-dialog"></dialog>';
   if(focusId){const match=[...el.querySelectorAll("[data-ticket-id]")].find(x=>x.dataset.ticketId===focusId);if(match){match.scrollIntoView({block:"center"});focusId=""}}
   el.querySelectorAll("[data-ticket-category]").forEach(b=>b.onclick=()=>selectCategory(b.dataset.ticketCategory));
@@ -168,6 +171,47 @@ export function createTicketCenter({db,userId,isAdmin,notice,fail,refreshApp,tic
   el.querySelector("#tp-ticket-status").onchange=e=>{status=e.target.value;draw()};
   el.querySelector("#tp-ticket-search").oninput=e=>{search=e.target.value;const p=e.target.selectionStart;draw();const input=root()?.querySelector("#tp-ticket-search");input?.focus();input?.setSelectionRange(p,p)};
   el.querySelectorAll("[data-tp-action]").forEach(b=>b.onclick=()=>action(b.dataset.tpAction,b.dataset.id,b));
+  el.querySelectorAll(".tp-ticket-description input[data-check-line]").forEach(input=>input.onchange=()=>saveChecklist(input));
+ }
+ // Reuse the existing server-validated, optimistic-concurrency ticket edit RPC.
+ async function saveChecklist(input){
+  const card=input.closest("[data-ticket-id]"),id=card?.dataset.ticketId;
+  const t=data?.tickets.find(x=>String(x.id)===id),line=Number(input.dataset.checkLine),checked=input.checked;
+  if(!t)return;
+  const before=String(t.description??""),next=setTicketCheckState(before,line,checked);
+  const oldChecked=setTicketCheckState(before,line,true)===before;
+  if(busy||prefsSaving||hasOpenDialog()||!canEditTicketDescription(t,uid(),isAdmin(),data?.candidates||[])||next===null){input.checked=oldChecked;return;}
+  if(next===before)return;
+  const u=uid(),request={id};checkSave=request;busy=true;epoch++;
+  const current=()=>uid()===u&&checkSave===request;
+  const controls=[...root()?.querySelectorAll(".tp-ticket-description input[data-check-line]:not(:disabled)")||[]];
+  const hadFocus=document.activeElement===input;
+  controls.forEach(c=>c.disabled=true);
+  const status=card.querySelector(".tp-checklist-autosave");
+  if(status)status.textContent="Checkliste wird gespeichert …";
+  let saved=false;
+  try{
+   const r=await db.rpc("tp_edit_ticket",{p_ticket:id,p_title:t.title,p_company:t.company_id,p_priority:t.priority,p_description:next,p_expected:editExpected(t),p_work_category:workCategory(t.work_category)});
+   if(r.error)throw r.error;
+   if(!current())return;
+   data.tickets=data.tickets.map(row=>String(row.id)===id?{...row,description:next}:row);
+   saved=true;if(status)status.textContent="Checkliste gespeichert ✓";
+  }catch(err){
+   if(current()){input.checked=oldChecked;if(status)status.textContent="Nicht gespeichert – bitte erneut versuchen.";fail(err);}
+  }finally{
+   if(current()){
+    checkSave=null;busy=false;
+    controls.forEach(c=>{if(c.isConnected)c.disabled=false;});
+    // Fetch the authoritative description and history after success or a version conflict.
+    if(root()){
+     try{await read();}catch(err){console.warn("Checkliste: Aktualisierung fehlgeschlagen",err);if(!saved&&uid()===u)notice("Checkliste nicht bestätigt. Bitte Ticket aktualisieren.");}
+     if(uid()===u&&hadFocus&&!busy&&(document.activeElement===document.body||document.activeElement===input)){
+      const fresh=[...root()?.querySelectorAll("[data-ticket-id]")||[]].find(c=>c.dataset.ticketId===id)?.querySelector('input[data-check-line="'+line+'"]');
+      if(fresh&&!fresh.disabled)fresh.focus({preventScroll:true});
+     }
+    }
+   }
+  }
  }
  async function call(fn,args,button){
   if(busy)return;busy=true;const u=uid();if(button)button.disabled=true;
@@ -226,7 +270,7 @@ export function createTicketCenter({db,userId,isAdmin,notice,fail,refreshApp,tic
   if(hasOpenDialog()||busy)return;
   if(a==="edit-description"){
    const t=data?.tickets.find(x=>String(x.id)===String(id));if(!canEditTicketDescription(t,uid(),isAdmin(),data?.candidates||[]))return;
-   const expected={title:t.title,company_id:t.company_id,priority:t.priority,description:t.description,work_category:workCategory(t.work_category)};
+   const expected=editExpected(t);
    const fields='<label>Titel<input name="title" required maxlength="200" value="'+esc(t.title)+'"></label><label>Firma<select name="company" required>'+options(Object.fromEntries(data.companies.map(c=>[c.id,c.name])),t.company_id)+'</select></label><label>Priorität<select name="priority" required>'+options(priorities,t.priority)+'</select></label>'+workCategoryField(workCategory(t.work_category));
    dialog("Ticket bearbeiten · #"+id,fields+ticketEditorMarkup("description","Problembeschreibung",20000,t.description)+(t.recurring_series_id?'<small>Änderungen gelten nur für dieses Ticket, nicht für die Wiederholungsserie.</small>':""),(f,btn)=>call("tp_edit_ticket",{p_ticket:id,p_title:f.get("title"),p_company:f.get("company"),p_priority:f.get("priority"),p_description:f.get("description"),p_expected:expected,p_work_category:f.get("work_category")},btn));return;
   }
@@ -315,5 +359,5 @@ export function createTicketCenter({db,userId,isAdmin,notice,fail,refreshApp,tic
  }
  setInterval(poll,15000);
  setInterval(()=>{if(!data||!root()||document.hidden)return;root().querySelectorAll("[data-timer-ticket]").forEach(b=>{b.textContent=duration(secondsFor((data.times||[]).filter(r=>r.owner_id===uid()&&String(r.ticket_id)===b.dataset.timerTicket)));});},1000);
- return {page,open,reset,poll,setMenuVisible,hasOpenDialog};
+ return {page,open,reset,poll,setMenuVisible,hasOpenDialog,isChecklistSaving};
 }
