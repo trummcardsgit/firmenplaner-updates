@@ -171,7 +171,7 @@ export function createTicketCenter({db,userId,isAdmin,notice,fail,refreshApp,tic
  }
  async function call(fn,args,button){
   if(busy)return;busy=true;const u=uid();if(button)button.disabled=true;
-  try{const r=await db.rpc(fn,args);if(r.error)throw r.error;if(uid()!==u)return;document.getElementById("tp-ticket-dialog")?.close();notice(fn==="tp_publish_ticket_solution"?(r.data?.created===false?"Lösung ist bereits in der Lösungsdatenbank vorhanden.":"Lösung in der Lösungsdatenbank gespeichert."):"Ticket aktualisiert.");if(["tp_import_ticket_task","tp_close_ticket","tp_publish_ticket_solution","tp_reassign_ticket"].includes(fn)&&refreshApp){await refreshApp();if(uid()===u&&root())await read()}else await read()}
+  try{const r=await db.rpc(fn,args);if(r.error)throw r.error;if(uid()!==u)return;document.getElementById("tp-ticket-dialog")?.close();notice(fn==="tp_publish_ticket_solution"?(r.data?.created===false?"Lösung ist bereits in der Lösungsdatenbank vorhanden.":"Lösung in der Lösungsdatenbank gespeichert."):fn==="tp_close_ticket"?(r.data?.solution_saved?"Ticket erledigt – Lösung in der Lösungsdatenbank gespeichert.":"Ticket erledigt. Ohne neuen Lösungseintrag."):"Ticket aktualisiert.");if(["tp_import_ticket_task","tp_close_ticket","tp_publish_ticket_solution","tp_reassign_ticket"].includes(fn)&&refreshApp){await refreshApp();if(uid()===u&&root())await read()}else await read()}
   catch(e){if(uid()===u){fail(e);if(fn==="tp_respond_ticket")await read().catch(error)}}
   finally{if(uid()===u){busy=false;if(button)button.disabled=false}}
  }
@@ -255,8 +255,27 @@ export function createTicketCenter({db,userId,isAdmin,notice,fail,refreshApp,tic
   if(a==="create"){
    if(!data.companies.length||!data.members.some(m=>m.active)){notice("Zuerst müssen Firmen und Mitarbeiter eingerichtet werden.");return}
    dialog("Neues Ticket",'<label>Titel<input name="title" required maxlength="200"></label><label>Firma<select name="company" required>'+options(Object.fromEntries(data.companies.map(c=>[c.id,c.name])),"")+'</select></label><label>Priorität<select name="priority">'+options(priorities,"normal")+'</select></label>'+workCategoryField()+ticketEditorMarkup("description","Problembeschreibung")+'<label class="tp-ticket-check"><input type="checkbox" name="recurring" value="yes"> Wiederkehrendes Ticket</label><div data-recurring-cycle hidden><label>Wiederholungszyklus<select name="cycle" disabled required><option value="daily">Täglich</option><option value="weekly">Wöchentlich</option><option value="monthly" selected>Monatlich</option><option value="quarterly">Quartalsweise</option><option value="yearly">Jährlich</option></select></label><small>Das erste Ticket wird sofort erstellt. Alle weiteren erscheinen automatisch unter My Tickets des Erstellers.</small></div><fieldset data-recurring-staff><legend>Zuständige Mitarbeiter</legend>'+memberOptions()+'</fieldset>'+attachmentPicker,createWithAttachments);
-  }else if(a==="close"||a==="comment"){
-   dialog(a==="close"?"Ticket abschließen":"Kommentar hinzufügen",(a==="comment"?ticketEditorMarkup("message","Kommentar",10000):'<label>Lösungsbeschreibung<textarea name="message" required maxlength="20000" rows="6"></textarea></label>'),(f,btn)=>call(a==="close"?"tp_close_ticket":"tp_ticket_comment",a==="close"?{p_ticket:id,p_resolution:f.get("message")}:{p_ticket:id,p_message:f.get("message")},btn));
+  }else if(a==="close"){
+   const t=data?.tickets.find(x=>String(x.id)===String(id));
+   if(!t||t.status!=="accepted"||!(t.assignee_id===uid()||isAdmin()))return;
+   dialog("Ticket abschließen",'<p class="muted">'+esc(company(t.company_id))+' · '+esc(t.title)+'</p>'+workCategoryBadge(t.work_category)+
+    '<label>Lösungsbeschreibung *<textarea name="message" required maxlength="20000" rows="6"></textarea></label>'+
+    '<label class="tp-ticket-check"><input type="checkbox" name="save_solution" value="yes"><span>Problemlösung in der Lösungsdatenbank speichern</span></label>'+
+    '<small data-ticket-close-hint>Das Ticket wird erledigt, ohne einen neuen Eintrag in der Lösungsdatenbank anzulegen.</small>',
+    (f,btn)=>{
+     const body=String(f.get("message")||"").trim(),save=f.get("save_solution")==="yes";
+     if(!body||body.length>20000){notice("Bitte eine gültige Lösungsbeschreibung eingeben.");return;}
+     if(save&&body.length<3){notice("Bitte mindestens drei Zeichen für die Lösung eingeben.");return;}
+     call("tp_close_ticket",{p_ticket:id,p_resolution:body,p_save_solution:save},btn);
+    });
+   const form=document.querySelector("#tp-ticket-local-form"),check=form?.elements.save_solution;
+   if(check){
+    const submit=form.querySelector('button[type="submit"]'),message=form.elements.message,hint=form.querySelector("[data-ticket-close-hint]");
+    const sync=()=>{message.minLength=check.checked?3:1;submit.textContent=check.checked?"Erledigen & Lösung speichern":"Nur erledigen";hint.textContent=check.checked?"Die Lösung und ihre Kategorie werden automatisch in der Lösungsdatenbank gespeichert.":"Das Ticket wird erledigt, ohne einen neuen Eintrag in der Lösungsdatenbank anzulegen.";};
+    check.addEventListener("change",sync);sync();
+   }
+  }else if(a==="comment"){
+   dialog("Kommentar hinzufügen",ticketEditorMarkup("message","Kommentar",10000),(f,btn)=>call("tp_ticket_comment",{p_ticket:id,p_message:f.get("message")},btn));
   }
  }
  async function showFiles(id,errors=[]){
