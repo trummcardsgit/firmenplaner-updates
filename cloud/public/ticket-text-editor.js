@@ -227,7 +227,11 @@ export function mountTicketEditor(root){
  surface.addEventListener("paste",e=>{
   e.preventDefault();const text=(e.clipboardData?.getData("text/plain")||"").replace(/\r\n?/g,"\n");if(!text)return;
   // Do not let native HTML insertion collapse whitespace or create untrusted markup.
-  remember();const sel=restore(),r=sel.getRangeAt(0);r.deleteContents();
+  remember();const sel=restore(),r=sel.getRangeAt(0);
+  // A fresh empty row contains a placeholder BR; do not turn it into a leading newline.
+  const row=rowAt(r.startContainer),body=bodyOf(row);
+  if(body&&body.contains(r.startContainer)&&body.contains(r.endContainer)&&body.childNodes.length===1&&body.firstChild.nodeName==="BR")r.selectNodeContents(body);
+  r.deleteContents();
   const node=doc.createTextNode(text);r.insertNode(node);r.setStartAfter(node);r.collapse(true);
   sel.removeAllRanges();sel.addRange(r);remember();sync();
  });

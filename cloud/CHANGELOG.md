@@ -1,5 +1,12 @@
 # RHTFLOW Changelog
 
+## 2.2.35 – Screenshots aus der Zwischenablage (TEST)
+
+- PNG/JPG/WebP mit STRG+V oder Cmd+V direkt im Ticketeditor einfügen, Vorschau und Entfernen vor dem Speichern.
+- Private Ticketanhänge bei Erstellung, Bearbeitung und Kommentaren (nur mit vorhandener Upload-Berechtigung). Gespeicherte Bilder über Dateianhänge ansehen oder herunterladen. Fehlgeschlagene Uploads bleiben zum erneuten Versuch vorgemerkt.
+- Bestehender 10-MB-Dateilimit, Bildformatprüfung, keine HTML-Einfügung, keine öffentlichen URLs. Maximal 10 Zwischenablagebilder bzw. 50 MB pro Vorgang.
+- Korrektur des führenden Leerabsatzes beim Einfügen in einen leeren Texteditor; enthält den Auto-Wachstum-Fix aus 2.2.34.
+
 ## 2.2.34 – Ticketeditor ohne innere Scrollleiste (TEST)
 
 - Der Ticketeditor und sein äußerer Editorrahmen wachsen automatisch mit dem Textinhalt. Keine verschachtelten Scrollleisten, kein abgeschnittener Text; bei sehr langen Beschreibungen scrollt nur der gesamte Dialog.

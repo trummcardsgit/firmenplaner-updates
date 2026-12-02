@@ -4,7 +4,7 @@ import {timerMarkup,duration,secondsFor,analyticsMarkup} from "./rhtflow-21.js";
 import {ticketTextHtml,canEditTicketDescription,ticketEditorMarkup,mountTicketEditor,syncTicketEditor,setTicketCheckState,hasTicketChecklist} from "./ticket-text-editor.js";
 import {applyTicketOrder,normalizeTicketOrder,ticketMenuItems} from "./menu-preferences.js";
 import {defaultTicketFilters,normalizeTicketFilters,readTicketFilters,ticketSortOptions,normalizeTicketSort} from "./ticket-filter-preferences.js";
-import {attachmentAccept,validateAttachments,uploadAttachments,canAttach} from "./ticket-attachments.js";
+import {attachmentAccept,validateAttachments,uploadAttachments,canAttach,mountTicketClipboard,isTicketImageName,verifyTicketImage,attachmentTypes} from "./ticket-attachments.js";
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const priorities={low:"Niedrig",normal:"Normal",high:"Hoch",urgent:"Dringend"},statuses={open:"Offen",accepted:"In Bearbeitung",rejected:"Abgelehnt",closed:"Erledigt"};
 const commentDate=new Intl.DateTimeFormat("de-AT",{day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit",hourCycle:"h23",timeZone:"Europe/Vienna"});
@@ -50,7 +50,16 @@ export const ticketCategories=[["all","All Tickets"],["open","Open Tickets"],["m
 export function createTicketCenter({db,userId,isAdmin,notice,fail,refreshApp,ticketOrder=()=>[],customizeOrder=()=>{}}){
  let data=null,tab="all",firm="",status="open",search="",sort="newest",busy=false,epoch=0,focusId="",polling=false,menuVisible=false,stats={days:"30",company:"",scope:"mine"};
  let preferences=new Map(),prefsReady=false,prefsSaving=false,prefsGeneration=0,restorePending=true;
- let checkSave=null;
+ let checkSave=null,clipboardDraft=null,attachmentPreview=null;
+ function clearTicketMedia(){
+  clipboardDraft?.dispose();clipboardDraft=null;
+  if(attachmentPreview){URL.revokeObjectURL(attachmentPreview);attachmentPreview=null;}
+ }
+ function trackMedia(d,draft=null){
+  clearTicketMedia();clipboardDraft=draft;
+  // Also dispose when the dialog is cancelled, closed after save or replaced on sign-out.
+  d.addEventListener("close",()=>{if(clipboardDraft===draft)clearTicketMedia();},{once:true});
+ }
  const isChecklistSaving=()=>checkSave!==null;
  const editExpected=t=>({title:t.title,company_id:t.company_id,priority:t.priority,description:t.description,work_category:workCategory(t.work_category)});
  const pageSize=500;
@@ -108,7 +117,7 @@ export function createTicketCenter({db,userId,isAdmin,notice,fail,refreshApp,tic
   const button=e.target.closest("[data-ticket-category]");
   if(button)selectCategory(button.dataset.ticketCategory);
  });
- function reset(){stats={days:"30",company:"",scope:"mine"};epoch++;prefsGeneration++;preferences=new Map();prefsReady=false;prefsSaving=false;restorePending=true;focusId="";data=null;tab="all";firm="";status="open";search="";sort="newest";busy=false;checkSave=null;setMenuVisible(false)}
+ function reset(){clearTicketMedia();stats={days:"30",company:"",scope:"mine"};epoch++;prefsGeneration++;preferences=new Map();prefsReady=false;prefsSaving=false;restorePending=true;focusId="";data=null;tab="all";firm="";status="open";search="";sort="newest";busy=false;checkSave=null;setMenuVisible(false)}
  async function read(background=false){
   if(hasOpenDialog()||isChecklistSaving())return;
   const u=uid(),token=++epoch;if(!u)return;const filterRevision=prefsGeneration;
@@ -233,11 +242,24 @@ export function createTicketCenter({db,userId,isAdmin,notice,fail,refreshApp,tic
    }
   }
  }
- async function call(fn,args,button){
-  if(busy)return;busy=true;const u=uid();if(button)button.disabled=true;
-  try{const r=await db.rpc(fn,args);if(r.error)throw r.error;if(uid()!==u)return;document.getElementById("tp-ticket-dialog")?.close();notice(fn==="tp_publish_ticket_solution"?(r.data?.created===false?"Lösung ist bereits in der Lösungsdatenbank vorhanden.":"Lösung in der Lösungsdatenbank gespeichert."):fn==="tp_close_ticket"?(r.data?.solution_saved?"Ticket erledigt – Lösung in der Lösungsdatenbank gespeichert.":"Ticket erledigt. Ohne neuen Lösungseintrag."):"Ticket aktualisiert.");if(["tp_import_ticket_task","tp_close_ticket","tp_publish_ticket_solution","tp_reassign_ticket"].includes(fn)&&refreshApp){await refreshApp();if(uid()===u&&root())await read()}else await read()}
+ async function call(fn,args,button,files=[]){
+  if(busy)return;
+  try{validateAttachments(files)}catch(e){fail(e);return}
+  busy=true;const u=uid(),d=document.getElementById("tp-ticket-dialog"),cancel=d?.querySelector("#tp-ticket-cancel");if(button)button.disabled=true;if(cancel)cancel.disabled=true;
+  try{const r=await db.rpc(fn,args);if(r.error)throw r.error;if(uid()!==u)return;
+   let result={uploaded:[],failed:[]};
+   if(files.length){
+    try{result=await uploadAttachments(db.storage.from("tp-ticket-attachments"),args.p_ticket,u,files,()=>uid()===u);}
+    catch(err){result.failed=files.map(file=>({file,error:err?.message||String(err)}));}
+   }
+   if(uid()!==u)return;
+   clearTicketMedia();d?.close();
+   if(files.length)notice(result.failed.length?"Tickettext gespeichert. Nicht hochgeladene Anhänge können erneut versucht werden.":result.uploaded.length+" Anhang/Anhänge gespeichert.");
+   else notice(fn==="tp_publish_ticket_solution"?(r.data?.created===false?"Lösung ist bereits in der Lösungsdatenbank vorhanden.":"Lösung in der Lösungsdatenbank gespeichert."):fn==="tp_close_ticket"?(r.data?.solution_saved?"Ticket erledigt – Lösung in der Lösungsdatenbank gespeichert.":"Ticket erledigt. Ohne neuen Lösungseintrag."):"Ticket aktualisiert.");if(["tp_import_ticket_task","tp_close_ticket","tp_publish_ticket_solution","tp_reassign_ticket"].includes(fn)&&refreshApp){await refreshApp();if(uid()===u&&root())await read()}else await read();
+   if(result.failed.length&&uid()===u&&root())await showFiles(args.p_ticket,result.failed.map(x=>x.file.name+": "+x.error),result.failed.map(x=>x.file));
+  }
   catch(e){if(uid()===u){fail(e);if(fn==="tp_respond_ticket")await read().catch(error)}}
-  finally{if(uid()===u){busy=false;if(button)button.disabled=false}}
+  finally{if(uid()===u){busy=false;if(button)button.disabled=false;if(cancel)cancel.disabled=false}}
  }
  function dialog(title,body,submit){
   const d=document.getElementById("tp-ticket-dialog");if(!d||d.open||busy)return;
@@ -245,8 +267,10 @@ export function createTicketCenter({db,userId,isAdmin,notice,fail,refreshApp,tic
   d.classList.toggle("tp-ticket-dialog-wide",!!d.querySelector("[data-ticket-editor]"));
   // Escape must not silently discard a form; the explicit Cancel button remains available.
   d.oncancel=e=>e.preventDefault();
-  d.querySelector("#tp-ticket-cancel").onclick=()=>{if(!busy)d.close();};
-  d.querySelector("form").onsubmit=e=>{e.preventDefault();e.stopPropagation();if(![...e.currentTarget.querySelectorAll("[data-ticket-editor]")].every(syncTicketEditor))return;submit(new FormData(e.currentTarget),e.currentTarget.querySelector('[type="submit"]'))};
+  d.querySelector("#tp-ticket-cancel").onclick=()=>{if(!busy){clearTicketMedia();d.close();}};
+  const form=d.querySelector("form"),u=uid();
+  trackMedia(d,form.querySelector('[name="attachments"]')?mountTicketClipboard(form,{fail,canChange:()=>!busy&&uid()===u&&d.open}):null);
+  form.onsubmit=e=>{e.preventDefault();e.stopPropagation();if(busy)return;if(clipboardDraft?.pending){notice("Die Bilder werden noch geprüft.");return;}if(![...form.querySelectorAll("[data-ticket-editor]")].every(syncTicketEditor))return;const values=new FormData(form);for(const file of clipboardDraft?.files()||[])values.append("attachments",file,file.name);submit(values,form.querySelector('[type="submit"]'))};
   d.querySelectorAll("[data-ticket-editor]").forEach(mountTicketEditor);
   const recurring=d.querySelector("[name=recurring]"),cycle=d.querySelector("[name=cycle]"),cycleField=d.querySelector("[data-recurring-cycle]"),staff=d.querySelector("[data-recurring-staff]");
   if(recurring&&cycle&&cycleField&&staff){const sync=()=>{cycleField.hidden=!recurring.checked;cycle.disabled=!recurring.checked;staff.hidden=recurring.checked;staff.disabled=recurring.checked;};recurring.addEventListener("change",sync);sync();}
@@ -275,14 +299,14 @@ export function createTicketCenter({db,userId,isAdmin,notice,fail,refreshApp,tic
    if(createdId===null||createdId===undefined)throw new Error("Ticket-ID fehlt.");
    const result=files.length?await uploadAttachments(db.storage.from("tp-ticket-attachments"),createdId,u,files,()=>uid()===u):{uploaded:[],failed:[]};
    if(uid()!==u)return;
-   d?.close();
+   clearTicketMedia();d?.close();
    if(recurring){tab="my";firm="";status="accepted";search="";restorePending=false;focusId=String(createdId);}
    notice(result.failed.length?"Ticket #"+createdId+" erstellt. "+result.failed.length+" Anhang/Anhänge fehlgeschlagen. Bitte im Ticket erneut hinzufügen.":"Ticket erstellt"+(files.length?" · "+result.uploaded.length+" Anhänge gespeichert.":"."));
    await read();
-   if(result.failed.length&&uid()===u&&root())await showFiles(createdId,result.failed.map(x=>x.file.name+": "+x.error));
+   if(result.failed.length&&uid()===u&&root())await showFiles(createdId,result.failed.map(x=>x.file.name+": "+x.error),result.failed.map(x=>x.file));
   }catch(e){
    if(uid()===u){
-    if(createdId!==null){d?.close();notice("Ticket #"+createdId+" wurde erstellt. Anhänge bitte im Ticket prüfen.");}
+    if(createdId!==null){clearTicketMedia();d?.close();notice("Ticket #"+createdId+" wurde erstellt. Anhänge bitte im Ticket prüfen.");}
     else fail(e);
    }
   }finally{d?.removeEventListener("cancel",preventClose);if(uid()===u){busy=false;btn.disabled=false;if(cancel)cancel.disabled=false;}}
@@ -293,7 +317,7 @@ export function createTicketCenter({db,userId,isAdmin,notice,fail,refreshApp,tic
    const t=data?.tickets.find(x=>String(x.id)===String(id));if(!canEditTicketDescription(t,uid(),isAdmin(),data?.candidates||[]))return;
    const expected=editExpected(t);
    const fields='<div class="tp-ticket-form-meta"><label>Titel<input name="title" required maxlength="200" value="'+esc(t.title)+'"></label><label>Firma<select name="company" required>'+options(Object.fromEntries(data.companies.map(c=>[c.id,c.name])),t.company_id)+'</select></label><label>Priorität<select name="priority" required>'+options(priorities,t.priority)+'</select></label>'+workCategoryField(workCategory(t.work_category))+'</div>';
-   dialog("Ticket bearbeiten · #"+id,fields+ticketEditorMarkup("description","Problembeschreibung",20000,t.description)+(t.recurring_series_id?'<small>Änderungen gelten nur für dieses Ticket, nicht für die Wiederholungsserie.</small>':""),(f,btn)=>call("tp_edit_ticket",{p_ticket:id,p_title:f.get("title"),p_company:f.get("company"),p_priority:f.get("priority"),p_description:f.get("description"),p_expected:expected,p_work_category:f.get("work_category")},btn));return;
+   dialog("Ticket bearbeiten · #"+id,fields+ticketEditorMarkup("description","Problembeschreibung",20000,t.description)+(t.recurring_series_id?'<small>Änderungen gelten nur für dieses Ticket, nicht für die Wiederholungsserie.</small>':"")+(canAttach(t,uid(),isAdmin(),data.candidates)?attachmentPicker:""),(f,btn)=>call("tp_edit_ticket",{p_ticket:id,p_title:f.get("title"),p_company:f.get("company"),p_priority:f.get("priority"),p_description:f.get("description"),p_expected:expected,p_work_category:f.get("work_category")},btn,f.getAll("attachments").filter(file=>file.name)));return;
   }
   if(["timer-start","timer-pause","timer-stop"].includes(a)){call("tp_ticket_timer",{p_ticket:id,p_action:a.slice(6)},b);return;}
   if(a==="customize-order"){customizeOrder();return}
@@ -340,10 +364,11 @@ export function createTicketCenter({db,userId,isAdmin,notice,fail,refreshApp,tic
     check.addEventListener("change",sync);sync();
    }
   }else if(a==="comment"){
-   dialog("Kommentar hinzufügen",ticketEditorMarkup("message","Kommentar",10000),(f,btn)=>call("tp_ticket_comment",{p_ticket:id,p_message:f.get("message")},btn));
+   const t=data?.tickets.find(x=>String(x.id)===String(id));if(!t)return;
+   dialog("Kommentar hinzufügen",ticketEditorMarkup("message","Kommentar",10000)+(canAttach(t,uid(),isAdmin(),data.candidates)?attachmentPicker:""),(f,btn)=>call("tp_ticket_comment",{p_ticket:id,p_message:f.get("message")},btn,f.getAll("attachments").filter(file=>file.name)));
   }
  }
- async function showFiles(id,errors=[]){
+ async function showFiles(id,errors=[],retryFiles=[]){
   const u=uid(),t=data.tickets.find(x=>String(x.id)===String(id));if(!t||!u)return;
   const bucket=db.storage.from("tp-ticket-attachments");
   const listAll=async path=>{const rows=[];for(let offset=0;;offset+=100){const r=await bucket.list(path,{limit:100,offset,sortBy:{column:"name",order:"asc"}});if(r.error)throw r.error;rows.push(...(r.data||[]));if((r.data||[]).length<100)return rows;}};
@@ -352,13 +377,28 @@ export function createTicketCenter({db,userId,isAdmin,notice,fail,refreshApp,tic
   if(uid()!==u||!root()||hasOpenDialog())return;
   const d=document.getElementById("tp-ticket-dialog");if(!d)return;d.classList.remove("tp-ticket-dialog-wide");d.oncancel=null;
   const can=canAttach(t,u,isAdmin(),data.candidates);
-  d.innerHTML='<h2>Dateianhänge · Ticket #'+esc(id)+'</h2>'+ (errors.length?'<p role="alert">Nicht hochgeladen:</p><ul>'+errors.map(e=>'<li>'+esc(e)+'</li>').join("")+'</ul>':"") + (files.length?files.map((f,i)=>'<p><button type="button" data-file-index="'+i+'">↓ '+esc(f.name)+'</button></p>').join(""):'<p>Keine Anhänge vorhanden.</p>')+(can?'<form id="tp-attachment-form">'+attachmentPicker+'<button type="submit" class="primary">Dateien hochladen</button></form>':'<p>Für dieses Ticket können keine weiteren Anhänge hochgeladen werden.</p>')+'<button type="button" id="tp-ticket-cancel">Schließen</button>';
-  d.querySelector("#tp-ticket-cancel").onclick=()=>d.close();
-  d.querySelectorAll("[data-file-index]").forEach(b=>b.onclick=async()=>{try{const f=files[Number(b.dataset.fileIndex)];const r=await bucket.download(f.path);if(r.error)throw r.error;if(uid()!==u)return;const url=URL.createObjectURL(r.data),link=document.createElement("a");link.href=url;link.download=f.name;link.click();setTimeout(()=>URL.revokeObjectURL(url),30000)}catch(e){fail(e)}});
+  d.innerHTML='<h2>Dateianhänge · Ticket #'+esc(id)+'</h2>'+ (errors.length?'<p role="alert">Nicht hochgeladen:</p><ul>'+errors.map(e=>'<li>'+esc(e)+'</li>').join("")+'</ul>':"") + (files.length?files.map((f,i)=>'<p class="tp-attachment-file"><button type="button" data-file-index="'+i+'">↓ '+esc(f.name)+'</button>'+(isTicketImageName(f.name)?'<button type="button" data-image-index="'+i+'">Bild ansehen</button>':"")+'</p>').join(""):'<p>Keine Anhänge vorhanden.</p>')+(can?'<form id="tp-attachment-form">'+attachmentPicker+'<button type="submit" class="primary">Dateien hochladen</button></form>':'<p>Für dieses Ticket können keine weiteren Anhänge hochgeladen werden.</p>')+'<div data-attachment-preview hidden class="tp-attachment-preview"></div><button type="button" id="tp-ticket-cancel">Schließen</button>';
   const form=d.querySelector("form");
+  trackMedia(d,form?mountTicketClipboard(form,{fail,initialFiles:retryFiles,canChange:()=>!busy&&uid()===u&&d.open}):null);
+  const preview=d.querySelector("[data-attachment-preview]");
+  let previewRequest=0;
+  d.querySelectorAll("[data-image-index]").forEach(b=>b.onclick=async()=>{
+   const request=++previewRequest;b.disabled=true;
+   try{
+    const f=files[Number(b.dataset.imageIndex)],mime=attachmentTypes[f.name.split(".").pop().toLowerCase()];
+    const r=await bucket.download(f.path);if(r.error)throw r.error;await verifyTicketImage(r.data,mime);
+    if(uid()!==u||!d.open||!preview.isConnected||request!==previewRequest)return;
+    if(attachmentPreview)URL.revokeObjectURL(attachmentPreview);
+    attachmentPreview=URL.createObjectURL(new Blob([r.data],{type:mime}));
+    const img=document.createElement("img");img.alt=f.name;img.src=attachmentPreview;
+    preview.replaceChildren(img);preview.hidden=false;preview.scrollIntoView({block:"nearest"});
+   }catch(e){if(uid()===u&&d.open)fail(e)}finally{b.disabled=false}
+  });
+  d.querySelector("#tp-ticket-cancel").onclick=()=>{if(!busy){clearTicketMedia();d.close();}};
+  d.querySelectorAll("[data-file-index]").forEach(b=>b.onclick=async()=>{try{const f=files[Number(b.dataset.fileIndex)];const r=await bucket.download(f.path);if(r.error)throw r.error;if(uid()!==u)return;const url=URL.createObjectURL(r.data),link=document.createElement("a");link.href=url;link.download=f.name;link.click();setTimeout(()=>URL.revokeObjectURL(url),30000)}catch(e){fail(e)}});
   if(form)form.onsubmit=async e=>{
    e.preventDefault();e.stopPropagation();if(busy)return;
-   const btn=form.querySelector("button"),input=form.querySelector("input"),selected=Array.from(input.files);
+   const btn=form.querySelector('button[type="submit"]'),input=form.querySelector('input[type="file"]'),selected=[...Array.from(input.files),...(clipboardDraft?.files()||[])];
    if(!selected.length){notice("Bitte Dateien auswählen.");return}
    try{validateAttachments(selected)}catch(e){fail(e);return}
    const cancel=d.querySelector("#tp-ticket-cancel");const preventClose=e=>e.preventDefault();
@@ -367,7 +407,7 @@ export function createTicketCenter({db,userId,isAdmin,notice,fail,refreshApp,tic
     const result=await uploadAttachments(bucket,id,u,selected,()=>uid()===u);
     if(uid()!==u)return;
     notice(result.uploaded.length+" Datei(en) hochgeladen"+(result.failed.length?" · "+result.failed.length+" fehlgeschlagen.":"."));
-    d.close();await showFiles(id,result.failed.map(x=>x.file.name+": "+x.error));
+    clearTicketMedia();d.close();await showFiles(id,result.failed.map(x=>x.file.name+": "+x.error),result.failed.map(x=>x.file));
    }catch(e){if(uid()===u)fail(e)}
    finally{d.removeEventListener("cancel",preventClose);if(uid()===u){busy=false;btn.disabled=false;input.disabled=false;cancel.disabled=false;}}
   };

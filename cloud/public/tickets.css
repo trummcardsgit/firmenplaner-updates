@@ -293,3 +293,15 @@ dialog.tp-ticket-dialog.tp-ticket-dialog-wide{
 .tp-ticket-comment-message .tp-rich-check,.tp-ticket-comment-message .tp-rich-list{white-space:pre-wrap;min-height:1.55em;margin-block:0}
 .tp-ticket-comment-message .tp-rich-heading{white-space:pre-wrap}
 .tp-ticket-comment-message .tp-rich-check>span,.tp-ticket-comment-message .tp-rich-list>span:last-child{flex:1;min-width:0;white-space:pre-wrap}
+
+/* Private screenshot attachment previews, separate from the restricted rich text. */
+.tp-clipboard-panel{display:grid;gap:8px;min-width:0;white-space:normal;color:var(--season-ui-text,#f7e8ff)}
+.tp-clipboard-panel small{color:var(--season-ui-muted,#cab2d8)}
+.tp-clipboard-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(150px,100%),1fr));gap:10px}
+.tp-clipboard-grid:empty{display:none}
+.tp-clipboard-tile{min-width:0;display:grid;gap:6px;align-content:start;padding:9px;border:1px solid var(--season-ui-border,#745484);border-radius:8px;background:var(--season-ui-input,#21182f)}
+.tp-clipboard-tile img{width:100%;height:130px;object-fit:contain;background:var(--season-ui-surface,#271a36);border-radius:5px}
+.tp-clipboard-tile span{overflow-wrap:anywhere;font-size:.8rem}
+.tp-clipboard-tile button{min-height:32px}
+.tp-attachment-file{display:flex;flex-wrap:wrap;gap:8px;overflow-wrap:anywhere}
+.tp-attachment-preview img{display:block;width:auto;max-width:100%;height:auto;max-height:70dvh;object-fit:contain;margin:12px auto}
