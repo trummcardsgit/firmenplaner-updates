@@ -54,6 +54,7 @@ jobs:
           RHTFLOW_PRODUCTION_BUILD=1 node cloud/tests/inventory-season-button-browser.mjs
           RHTFLOW_PRODUCTION_BUILD=1 node cloud/tests/season-animated-background-browser.mjs
           RHTFLOW_PRODUCTION_BUILD=1 node cloud/tests/management-menu-browser.mjs
+          node cloud/tests/ticket-season-browser.mjs
           node cloud/tests/ticket-editor-browser.mjs
           RHTFLOW_PRODUCTION_BUILD=1 node cloud/tests/ticket-experience-browser.mjs
           node cloud/tests/pwa-isolation-smoke.mjs cloud/public/sw.js

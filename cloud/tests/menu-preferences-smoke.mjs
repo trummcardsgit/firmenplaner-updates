@@ -3,8 +3,8 @@ import {readFileSync} from "node:fs";
 import {JSDOM} from "jsdom";
 import {normalizeMenu,moveMenu,visibleMenu,applyMenu,createMenuEditor,normalizeTicketOrder,allowedMenu,memberMenu,topMenu,bindMenuGroups,resetMenuGroups} from "../public/menu-preferences.js";
 const p=normalizeMenu({menu_order:["tickets","tasks","tickets","unknown"],hidden_items:["settings","admin","bad"]});
-assert.equal(p.menu_order.length,13);assert.equal(p.menu_order[0],"tickets");assert.deepEqual(p.hidden_items,["settings","admin"]);
-assert.equal(moveMenu(p,"tasks",-1,false).menu_order[0],"tasks");assert.equal(visibleMenu(p,true).includes("settings"),false);assert.deepEqual(visibleMenu({},false),memberMenu);assert.equal(visibleMenu({},true).length,13);assert.equal(visibleMenu({},false).includes("admin"),false);
+assert.equal(p.menu_order.length,14);assert.equal(p.menu_order[0],"tickets");assert.deepEqual(p.hidden_items,["settings","admin"]);
+assert.equal(moveMenu(p,"tasks",-1,false).menu_order[0],"tasks");assert.equal(visibleMenu(p,true).includes("settings"),false);assert.deepEqual(visibleMenu({},false),memberMenu);assert.equal(visibleMenu({},true).length,14);assert.equal(visibleMenu({},false).includes("admin"),false);
 const doc=new JSDOM(readFileSync(new URL("../public/index.html",import.meta.url),"utf8")).window.document;
 applyMenu(doc,p,true,"tickets");
 assert.equal(doc.querySelector("#nav").firstElementChild.dataset.view,"tickets");assert.equal(doc.querySelector("#nav").children[1].id,"tp-ticket-subnav");
@@ -17,7 +17,7 @@ const dialog=doc.getElementById("tp-menu-dialog");dialog.showModal=()=>dialog.se
 let saved=null,uid="u",persisted=null;
 const db={from(t){assert.equal(t,"tp_menu_preferences");return {upsert(v){assert.equal(v.owner_id,uid);persisted=v;return this;},select(){return this;},async single(){return {data:persisted}}}}};
 const editor=createMenuEditor({document:doc,db,userId:()=>uid,isAdmin:()=>false,onSaved:p=>saved=p,onError:e=>{throw e}});
-editor.open({});assert.equal(doc.querySelectorAll("#tp-menu-rows .tp-menu-row").length,7);
+editor.open({});assert.equal(doc.querySelectorAll("#tp-menu-rows .tp-menu-row").length,8);
 assert.equal(doc.querySelector('[data-menu-key="settings"]'),null);assert.equal(doc.querySelector('[data-menu-key="management"]'),null);assert.equal(doc.querySelector('[data-menu-key="space"] input').disabled,true);
 doc.querySelector('[data-menu-key="space"] button').onclick();doc.querySelector('[data-menu-key="space"] button').onclick();doc.querySelector('[data-menu-key="space"] button').onclick();await doc.getElementById("tp-menu-form").onsubmit({preventDefault(){}});
 assert.deepEqual(saved.hidden_items,[]);assert.ok(saved.menu_order.indexOf("tasks")<saved.menu_order.indexOf("tickets"));assert.equal(saved.menu_order.indexOf("notes"),saved.menu_order.indexOf("tasks")+1);
@@ -44,7 +44,7 @@ for(const root of ["#nav",".bottom-nav"]){
  applyMenu(doc,{hidden_items:Object.keys(p.menu_order)},false,"dashboard");
  assert.deepEqual([...doc.querySelectorAll(root+" > button[data-view]:not([hidden]),"+root+" > button[data-menu-group]:not([hidden])")].map(x=>x.dataset.view||x.dataset.menuGroup),topMenu({},false));
  applyMenu(doc,{hidden_items:["admin","statistics","documents","settings"]},true,"dashboard");
- assert.equal(doc.querySelectorAll(root+" > button[data-view]:not([hidden]),"+root+" > button[data-menu-group]:not([hidden])").length,7);
+ assert.equal(doc.querySelectorAll(root+" > button[data-view]:not([hidden]),"+root+" > button[data-menu-group]:not([hidden])").length,8);
 }
 for(const key of ["statistics","documents","settings","admin","unknown"])assert.equal(allowedMenu(key,false),false);
 const app=readFileSync(new URL("../public/app.js",import.meta.url),"utf8");
@@ -66,8 +66,8 @@ const mobile=doc.querySelector('.bottom-nav [data-menu-group="careercenter"]'),m
 mp.querySelector('[data-view="inventory"]').click();assert.equal(mp.hidden,true);
 mobile.click();doc.body.click();assert.equal(mp.hidden,true);
 mobile.click();resetMenuGroups(doc);assert.equal(mp.hidden,true);assert.equal(sp.hidden,true);
-assert.deepEqual(topMenu({},false),["tickets","dashboard","space","solutions","projects","companies","careercenter"]);
-assert.equal(topMenu({},true).length,10);
+assert.deepEqual(topMenu({},false),["tickets","dashboard","space","solutions","projects","companies","devices","careercenter"]);
+assert.equal(topMenu({},true).length,11);
 console.log("Grouped navigation: role-aware top-level order, persistent expansion, mobile selection and account reset passed");
 
 const management=doc.querySelector('#nav [data-menu-group="management"]'),mobileManagement=doc.querySelector('.bottom-nav [data-menu-group="management"]');
@@ -85,7 +85,7 @@ applyMenu(doc,{},false,"dashboard");assert.equal(management.hidden,true);assert.
 applyMenu(doc,{},true,"dashboard");assert.equal(managementPanel.hidden,true);assert.equal(mobileManagementPanel.hidden,true);
 const adminEditor=createMenuEditor({document:doc,db,userId:()=>uid,isAdmin:()=>true,onSaved:p=>saved=p,onError:e=>{throw e}});
 adminEditor.open({menu_order:["admin","tickets","settings","dashboard"]});
-assert.equal(doc.querySelectorAll("#tp-menu-rows .tp-menu-row").length,10);
+assert.equal(doc.querySelectorAll("#tp-menu-rows .tp-menu-row").length,11);
 assert.equal(doc.querySelector('[data-menu-key="management"]').textContent.includes("Verwaltung"),true);
 assert.equal(doc.querySelector('[data-menu-key="admin"]'),null);assert.equal(doc.querySelector('[data-menu-key="settings"]'),null);
 doc.querySelector('[data-menu-key="management"] button[aria-label="Verwaltung nach unten"]').click();
@@ -120,6 +120,6 @@ applyMenu(doc,saved,true,"dashboard");assert.equal(management.hidden,false);asse
 applyMenu(doc,{hidden_items:normalizeMenu().menu_order},true,"dashboard");
 for(const root of ["#nav",".bottom-nav"]){assert.equal(doc.querySelectorAll(root+" > button[data-view]:not([hidden]),"+root+" > button[data-menu-group]:not([hidden])").length,0);assert.equal(doc.querySelector((root==="#nav"?".side-bottom":root)+" > [data-menu-customize]").hidden,false);}
 adminEditor.open(saved);doc.getElementById("tp-menu-reset").click();await doc.getElementById("tp-menu-form").onsubmit({preventDefault(){}});assert.deepEqual(saved.hidden_items,[]);
-applyMenu(doc,saved,true,"dashboard");assert.equal(visibleMenu(saved,true).length,13);
+applyMenu(doc,saved,true,"dashboard");assert.equal(visibleMenu(saved,true).length,14);
 applyMenu(doc,savedHidden,false,"dashboard");assert.equal(doc.querySelector('#nav [data-view="tickets"]').hidden,false);assert.equal(doc.querySelector('#nav [data-menu-group="management"]').hidden,true);
 console.log("Admin personal menu: main and child visibility, partial groups, persisted preferences, recovery when all hidden, reset, unchanged role authorization and member menu passed");

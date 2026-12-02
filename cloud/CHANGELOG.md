@@ -36,3 +36,8 @@
 ## 2.2.32 – Inline-Checklisten (TEST)
 
 - Checkboxen direkt auf Ticketkarten setzen und entfernen, mit automatischer Speicherung und Schutz vor parallelen Überschreibungen.
+
+## 2.2.38 – Produktion
+- Größere Ticket-, Aufgaben-, Notiz- und Gerätefenster; formatierbare Aufgaben und Notizen.
+- IT-Geräte mit Inventarnummer und Ticketverknüpfungen, kompakte Gerätesymbole und saisonabhängige Ticketaktionen, Kommentarwerkzeuge und Dateianhänge.
+- Die Änderungen am Firmenformular, an Telefonkennwörtern und am Push-Versand bleiben außerhalb dieses Releases.

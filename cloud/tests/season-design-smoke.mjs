@@ -4,7 +4,7 @@ import {readFileSync} from "node:fs";
 import {cleanDesign,applySeasonDesign,seasonAdminMarkup,assetLabels,createSeasonAdmin,encodeSeasonImage} from "../public/season-design.js";
 const src="data:image/webp;base64,UklGRjgAAABXRUJQVlA4ICwAAABwAQCdASoEAAEAAUAmJaACdAGIQAD+8JCi6T9T/Rf/UGf/6gz//UGfp4AAAA==";
 const design={name:"<winter>",palette:{accent:"#123456",background:"#151525",bad:"url(evil)"},assets:{space:src,careercenter:src,logo:src,inventory:src,appIcon:src,background:src,battlepass:src,admin:"javascript:alert(1)"}};
-assert.equal(Object.keys(assetLabels).length,19);
+assert.equal(Object.keys(assetLabels).length,20);
 assert.equal(cleanDesign(design).assets.admin,undefined);
 assert.equal(cleanDesign(design).palette.bad,undefined);
 const doc=new JSDOM('<html><head><meta name="theme-color"><link rel="icon" href="old.png"></head><body><img class="brand" src="logo.webp"><img class="auth-logo" src="logo.webp"><nav id="nav"><button data-menu-group="space"><img src="space.svg"><span>My Space</span></button><button data-menu-group="careercenter"><img src="careercenter.svg"><span>Karrierecenter</span></button><button data-view="inventory"><span>icon</span><span>Inventar</span></button></nav><nav class="bottom-nav"><button data-menu-group="space"><img src="space.svg"><span>My Space</span></button><button data-menu-group="careercenter"><img src="careercenter.svg"><span>Karrierecenter</span></button><button data-view="inventory"><span>icon</span><span>Inventar</span></button></nav><img id="page-menu-art" src="old.avif" data-season-original="old.avif"></body></html>').window.document;
@@ -15,9 +15,9 @@ applySeasonDesign(doc,{name:"Other",palette:{},assets:{inventory:"javascript:ale
 applySeasonDesign(doc,null,"inventory");assert.equal(doc.documentElement.style.getPropertyValue("--season-art-inventory"),"");for(const b of doc.querySelectorAll("[data-menu-group=space],[data-menu-group=careercenter]"))assert.equal(b.firstElementChild.classList.contains("tp-season-original-hidden"),false);assert.equal(doc.querySelector(".brand").getAttribute("src"),"logo.webp");assert.equal(doc.querySelectorAll(".tp-season-nav-icon").length,0);assert.equal(doc.getElementById("page-menu-art").getAttribute("src"),"old.avif");
 assert.equal(doc.querySelector('link[rel="icon"]').getAttribute("href"),"old.png");
 const markup=seasonAdminMarkup([{id:1,name:"<script>",starts:"2026-12-01",ends:"2027-01-01",published:true}],{name:"Winter",starts:"2026-12-01",ends:"2027-01-01",palette:{},assets:{logo:src}});
-const editor=new JSDOM(markup).window.document;assert.equal(editor.querySelectorAll("[data-season-file]").length,19);assert.equal(editor.querySelectorAll("script").length,0);assert.ok(editor.querySelector("[data-season-file=space]"));assert.ok(editor.querySelector("[data-season-file=careercenter]"));
+const editor=new JSDOM(markup).window.document;assert.equal(editor.querySelectorAll("[data-season-file]").length,20);assert.equal(editor.querySelectorAll("script").length,0);assert.ok(editor.querySelector("[data-season-file=space]"));assert.ok(editor.querySelector("[data-season-file=careercenter]"));assert.ok(editor.querySelector("[data-season-file=devices]"));
 const app=readFileSync(new URL("../public/app.js",import.meta.url),"utf8");assert.match(app,/state.view==="admin"\?seasonAdmin.page\(\)\+adminCenter.page\(\)/);assert.match(app,/seasonAdmin.editing\(\)/);assert.match(app,/adminStatus.data\?\.user_id===loadingUser/);
-console.log("Season design: all 19 asset slots, safe input, logo, navigation, header, favicon, reset and admin integration passed");
+console.log("Season design: all 20 asset slots, safe input, logo, navigation, header, favicon, reset and admin integration passed");
 
 const adminDoc=new JSDOM('<section id="tp-season-admin"></section>').window.document;
 const calls=[];let saved=null,changed=0;
@@ -92,4 +92,4 @@ applySeasonDesign(groupDoc,managementDesign,"settings");
 for(const b of groupDoc.querySelectorAll('[data-menu-group="management"],[data-group-panel="management"] button'))assert.equal(b.querySelector(".tp-season-nav-icon").getAttribute("src"),src);
 applySeasonDesign(groupDoc,null,"settings");
 for(const b of groupDoc.querySelectorAll('[data-menu-group="management"],[data-group-panel="management"] button'))assert.equal(b.querySelector(".tp-season-nav-icon"),null);
-assert.equal(Object.keys(assetLabels).length,19,"No database schema or asset slot change");
+assert.equal(Object.keys(assetLabels).length,20,"New IT device icon slot included");

@@ -70,10 +70,13 @@ try{
   assert.deepEqual(await page.evaluate(()=>window.saved.hidden_items),[]);
   // Verify that the real recovery control is reachable even when every main entry is hidden.
   await customize.click();
-  for(const key of ["tickets","dashboard","space","solutions","projects","companies","careercenter","statistics","documents","management"])await toggle('[data-menu-visibility="'+key+'"]',false);
+  // Every top-level menu entry, including future modules, must be hideable.
+  const menuKeys=await dialog.locator("[data-menu-visibility]").evaluateAll(nodes=>nodes.map(node=>node.dataset.menuVisibility));
+  assert.ok(menuKeys.includes("devices"),"IT-Geräteverwaltung must appear in the menu editor");
+  for(const key of menuKeys)await toggle('[data-menu-visibility="'+key+'"]',false);
   await page.locator("#tp-menu-save").click();await dialog.waitFor({state:"hidden"});
   assert.equal(await page.locator(root+' > button[data-view]:not([hidden]),'+root+' > button[data-menu-group]:not([hidden])').count(),0);
-  assert.equal(await page.evaluate(()=>window.saved.hidden_items.length),13);
+  assert.equal(await page.evaluate(()=>window.saved.hidden_items.length),14);
   assert.ok(await customize.isVisible());await customize.click();
   await page.locator("#tp-menu-reset").click();await page.locator("#tp-menu-save").click();await dialog.waitFor({state:"hidden"});
   assert.deepEqual(await page.evaluate(()=>window.saved.hidden_items),[]);

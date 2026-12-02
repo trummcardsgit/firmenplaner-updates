@@ -28,7 +28,7 @@ const fixture={tp_tickets:[
 ],tp_companies:[{id:"c",name:"Firma"}],tp_members:[{user_id:"a",active:true,display_name:"Test"}],tp_ticket_candidates:[{ticket_id:4,user_id:"a",response:"pending"}],tp_ticket_events:[{id:1,ticket_id:1,kind:"comment",message:"- [ ] Kommentar bleibt unverändert",actor_id:"a",created_at:"2026-01-01T10:00:00Z"}]};
 let calls=[],errors=[],messages=[],admin=false,pending=null;
 const db={from(table){return {select(){return this},eq(){return this},order(){return this},async range(){return {data:structuredClone(fixture[table]||[])}}}},async rpc(fn,args){
- calls.push({fn,args});assert.equal(fn,"tp_edit_ticket");
+ calls.push({fn,args});if(fn==="tp_set_comment_checkbox"){const row=fixture.tp_ticket_events.find(e=>e.id===Number(args.p_comment));if(row.message!==args.p_expected)return {error:Error("Stale comment")};row.message=setTicketCheckState(row.message,args.p_line,args.p_checked);return {data:row.message};}assert.equal(fn,"tp_edit_ticket");
  if(pending)await pending;
  const row=fixture.tp_tickets.find(t=>t.id===Number(args.p_ticket));
  const expected={title:row.title,company_id:row.company_id,priority:row.priority,description:row.description,work_category:row.work_category};
@@ -45,7 +45,7 @@ const box=(id,line)=>card(id).querySelector('.tp-ticket-description [data-check-
 assert.ok(box(1,1));assert.equal(box(2,1),null);assert.equal(box(3,1),null);assert.ok(box(4,1));
 assert.ok([...card(2).querySelectorAll(".tp-ticket-description input")].every(i=>i.disabled));
 assert.ok([...card(3).querySelectorAll(".tp-ticket-description input")].every(i=>i.disabled));
-assert.ok(card(1).querySelector(".tp-ticket-comments input").disabled);
+assert.equal(card(1).querySelector(".tp-ticket-comments input").disabled,false);
 let release;pending=new Promise(r=>release=r);
 box(1,1).click();
 assert.equal(calls.length,1);assert.equal(center.isChecklistSaving(),true);assert.equal(box(1,1).disabled,true);
@@ -62,7 +62,9 @@ box(1,1).click();await new Promise(r=>setTimeout(r,0));
 assert.equal(box(1,1).checked,false);assert.equal(fixture.tp_tickets[0].description,description+"\r\nAndere Änderung");assert.match(errors.at(-1),/inzwischen geändert/);
 assert.match(card(1).textContent,/Andere Änderung/);assert.equal(center.isChecklistSaving(),false);
 admin=true;await center.open();assert.ok(box(2,1));assert.equal(box(3,1),null);
+const comment=()=>card(1).querySelector(".tp-ticket-comments input");
+comment().click();await new Promise(r=>setTimeout(r,0));assert.equal(comment().checked,true);assert.equal(fixture.tp_ticket_events[0].message,"- [x] Kommentar bleibt unverändert");await center.open();assert.equal(comment().checked,true);comment().click();await new Promise(r=>setTimeout(r,0));assert.equal(comment().checked,false);
 // Global refresh must not replace the ticket DOM during an inline save.
 const app=readFileSync(new URL("../public/app.js",import.meta.url),"utf8");
 assert.match(app,/state\.view==="tickets"&&ticketCenter\.isChecklistSaving\(\)/);
-console.log("Inline ticket checklists: check/uncheck, exact rich text, persisted state, permissions, read-only comments/closed tickets, concurrent edit protection and refresh guard passed");
+console.log("Inline ticket checklists: check/uncheck, exact rich text, persisted state, permissions, interactive comments and read-only closed tickets, concurrent edit protection and refresh guard passed");
