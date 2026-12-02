@@ -105,7 +105,7 @@ grant execute on function public.tp_add_ticket_comment(bigint,text),public.tp_ed
 
 -- Direct legacy files remain ticket/user/file. New comment files use ticket/user/comment/file.
 -- Each object belongs to exactly one scope, never aliases another stored object.
-create function tp_private.ticket_file_allowed(p_name text,p_delete boolean) returns boolean language plpgsql stable security definer set search_path='' as $$
+create function tp_private.ticket_file_allowed(p_name text,p_delete boolean) returns boolean language plpgsql security definer set search_path='' as $
 declare f text[]:=storage.foldername(p_name); tid bigint; cid bigint; e public.tp_ticket_events%rowtype;
 begin
  if auth.uid() is null or not tp_private.enterprise_member() or cardinality(f) not in (2,3) or f[1] !~ '^[0-9]{1,18}$' then return false; end if;
@@ -117,7 +117,7 @@ begin
  end if;
  if f[3] !~ '^[0-9]{1,18}$' then return false; end if;
  cid:=f[3]::bigint;
- select * into e from public.tp_ticket_events where id=cid and ticket_id=tid and kind='comment' and deleted_at is null;
+ select * into e from public.tp_ticket_events where id=cid and ticket_id=tid and kind='comment' and deleted_at is null for key share;
  return found and (coalesce(e.actor_id=auth.uid(),false) or tp_private.enterprise_admin());
 end $$;
 revoke all on function tp_private.ticket_file_allowed(text,boolean) from public,anon,authenticated;
@@ -137,6 +137,9 @@ create function public.tp_ticket_file_index() returns table(ticket_id text,comme
 $$;
 revoke all on function public.tp_ticket_file_index() from public,anon,authenticated;
 grant execute on function public.tp_ticket_file_index() to authenticated;
+create view public.tp_ticket_attachment_index with (security_invoker=true) as select * from public.tp_ticket_file_index();
+revoke all on public.tp_ticket_attachment_index from public,anon,authenticated;
+grant select on public.tp_ticket_attachment_index to authenticated;
 create function public.tp_ticket_storage_usage() returns jsonb language sql stable security definer set search_path='' as $$
  select case when auth.uid() is not null and tp_private.enterprise_member() then jsonb_build_object('files',count(*),'bytes',coalesce(sum(case when metadata->>'size' ~ '^[0-9]{1,12}$' then (metadata->>'size')::bigint else 0 end),0)) else null end
  from storage.objects where bucket_id='tp-ticket-attachments'
@@ -192,6 +195,30 @@ begin
 end $$;
 revoke all on function public.tp_set_ticket_devices(bigint,uuid[]) from public,anon,authenticated;
 grant execute on function public.tp_set_ticket_devices(bigint,uuid[]) to authenticated;
+-- Ticket data and device relationships commit together. Old RPC signatures remain available.
+create function public.tp_create_ticket_with_devices(p_company uuid,p_title text,p_description text,p_priority text,p_users uuid[],p_work_category text,p_devices uuid[]) returns bigint language plpgsql security invoker set search_path='' as $
+declare tid bigint;
+begin
+ tid:=public.tp_create_ticket(p_company,p_title,p_description,p_priority,p_users,p_work_category);
+ perform public.tp_set_ticket_devices(tid,p_devices);return tid;
+end $;
+create function public.tp_create_recurring_ticket_with_devices(p_company uuid,p_title text,p_description text,p_priority text,p_cycle text,p_work_category text,p_devices uuid[]) returns bigint language plpgsql security invoker set search_path='' as $
+declare tid bigint;
+begin
+ tid:=public.tp_create_recurring_ticket(p_company,p_title,p_description,p_priority,p_cycle,p_work_category);
+ perform public.tp_set_ticket_devices(tid,p_devices);return tid;
+end $;
+create function public.tp_edit_ticket_with_devices(p_ticket bigint,p_title text,p_company uuid,p_priority text,p_description text,p_expected jsonb,p_work_category text,p_devices uuid[],p_expected_devices uuid[]) returns void language plpgsql security invoker set search_path='' as $
+declare actual uuid[]; expected uuid[];
+begin
+ perform public.tp_edit_ticket(p_ticket,p_title,p_company,p_priority,p_description,p_expected,p_work_category);
+ select coalesce(array_agg(device_id order by device_id),'{}'::uuid[]) into actual from public.tp_ticket_devices where ticket_id=p_ticket;
+ select coalesce(array_agg(x order by x),'{}'::uuid[]) into expected from unnest(p_expected_devices) x;
+ if actual is distinct from expected then raise exception 'Geräteverknüpfungen wurden inzwischen geändert. Bitte neu laden.'; end if;
+ perform public.tp_set_ticket_devices(p_ticket,p_devices);
+end $;
+revoke all on function public.tp_create_ticket_with_devices(uuid,text,text,text,uuid[],text,uuid[]),public.tp_create_recurring_ticket_with_devices(uuid,text,text,text,text,text,uuid[]),public.tp_edit_ticket_with_devices(bigint,text,uuid,text,text,jsonb,text,uuid[],uuid[]) from public,anon,authenticated;
+grant execute on function public.tp_create_ticket_with_devices(uuid,text,text,text,uuid[],text,uuid[]),public.tp_create_recurring_ticket_with_devices(uuid,text,text,text,text,text,uuid[]),public.tp_edit_ticket_with_devices(bigint,text,uuid,text,text,jsonb,text,uuid[],uuid[]) to authenticated;
 
 -- Menu preferences and season art: preserve every existing item and add the new key.
 alter table public.tp_menu_preferences drop constraint tp_menu_hidden_valid,drop constraint tp_menu_order_valid;

@@ -23,7 +23,7 @@ export function createCompanyEditor({document,db,userId,notice,fail,refresh}){
  eye.onclick=async()=>{if(busy)return;if(password.type==="text"){hide();return;}const value=await readPassword();if(value===null||!dialog.open)return;password.type="text";eye.textContent="◉ Ausblenden";eye.setAttribute("aria-label","Telefonkennwort ausblenden");};
  copy.onclick=async()=>{if(busy)return;const value=await readPassword();if(value===null||!dialog.open)return;if(!value){setStatus("Kein Telefonkennwort hinterlegt.");return;}try{await navigator.clipboard.writeText(value);setStatus("Telefonkennwort kopiert.");}catch{setStatus("Kopieren nicht möglich. Kennwort anzeigen und manuell kopieren.");}};
  clear.onclick=()=>{password.value="";dirty=true;loaded=true;hide();setStatus("Telefonkennwort wird beim Speichern entfernt.");};
- dialog.addEventListener("close",wipe);
+ dialog.addEventListener("close",()=>{if(!dialog.open)wipe();});
  form.addEventListener("submit",async e=>{
   e.preventDefault();if(busy||!userId())return;
   const u=userId(),token=generation,id=$("company-id").value,values=Object.fromEntries(["name","contact","phone","email","contact2","phone2","email2"].map(k=>[k,$("company-"+k).value.trim()]));

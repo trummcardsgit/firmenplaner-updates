@@ -268,7 +268,7 @@ export function createTicketCenter({db,userId,isAdmin,notice,fail,refreshApp,tic
  }
  async function removePaths(paths){
   if(!paths.length)return;
-  const r=await db.storage.from("tp-ticket-attachments").remove(paths);if(r.error)throw r.error;
+  const r=await db.storage.from("tp-ticket-attachments").remove(paths);if(r.error)throw r.error;if(Array.isArray(r.data)&&r.data.length!==paths.length)throw Error("Nicht alle Dateien wurden entfernt. Bitte aktualisieren.");
  }
  async function call(fn,args,button,files=[],opts={}){
   if(busy)return;
@@ -276,6 +276,7 @@ export function createTicketCenter({db,userId,isAdmin,notice,fail,refreshApp,tic
   busy=true;const u=uid(),d=document.getElementById("tp-ticket-dialog"),cancel=d?.querySelector("#tp-ticket-cancel");if(button)button.disabled=true;if(cancel)cancel.disabled=true;
   try{const r=await db.rpc(fn,args);if(r.error)throw r.error;if(uid()!==u)return;
    const ticketId=opts.ticketId??args.p_ticket,commentId=fn==="tp_add_ticket_comment"?r.data:opts.commentId??null;
+   if(fn==="tp_add_ticket_comment"&&commentId==null)throw Error("Kommentar-ID nicht bestätigt; Anhänge wurden nicht zugeordnet.");
    if(opts.removePaths?.length){try{await removePaths(opts.removePaths);}catch(err){notice("Text gespeichert, aber Anhänge konnten nicht vollständig entfernt werden.");}}
    let result={uploaded:[],failed:[]};
    if(files.length){
