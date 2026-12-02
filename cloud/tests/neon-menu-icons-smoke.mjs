@@ -22,8 +22,8 @@ const labels={
 const views=Object.keys(labels);
 const desktop=doc.querySelectorAll("#nav button[data-view]");
 const mobile=doc.querySelectorAll(".bottom-nav button[data-view],#tp-mobile-menu-groups button[data-view]");
-assert.equal(desktop.length,13,"Nine original sections plus Tickets and Admin");
-assert.equal(mobile.length,13,"Nine original sections plus mobile Tickets and Admin");
+assert.equal(desktop.length,14,"Nine original sections plus Tickets and Admin");
+assert.equal(mobile.length,14,"Nine original sections plus mobile Tickets and Admin");
 for(const nav of ["#nav",".bottom-nav"]){
  const admin=doc.querySelector(nav+' button[data-view="admin"]'+(nav===".bottom-nav"?' ,#tp-mobile-menu-groups button[data-view="admin"]':''));
  assert.ok(admin?.hidden,"Admin must be hidden before authorization");

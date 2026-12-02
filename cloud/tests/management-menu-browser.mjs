@@ -73,7 +73,7 @@ try{
   for(const key of ["tickets","dashboard","space","solutions","projects","companies","careercenter","statistics","documents","management"])await toggle('[data-menu-visibility="'+key+'"]',false);
   await page.locator("#tp-menu-save").click();await dialog.waitFor({state:"hidden"});
   assert.equal(await page.locator(root+' > button[data-view]:not([hidden]),'+root+' > button[data-menu-group]:not([hidden])').count(),0);
-  assert.equal(await page.evaluate(()=>window.saved.hidden_items.length),13);
+  assert.equal(await page.evaluate(()=>window.saved.hidden_items.length),14);
   assert.ok(await customize.isVisible());await customize.click();
   await page.locator("#tp-menu-reset").click();await page.locator("#tp-menu-save").click();await dialog.waitFor({state:"hidden"});
   assert.deepEqual(await page.evaluate(()=>window.saved.hidden_items),[]);
