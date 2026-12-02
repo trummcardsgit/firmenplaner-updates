@@ -33,3 +33,87 @@
 .tp-comment-actions button{padding:5px 9px}
 .tp-attachment-preview pre{white-space:pre-wrap;overflow-wrap:anywhere}
 .tp-attachment-preview a{display:block;color:var(--season-ui-accent,#ffa7d9)}
+
+/* Device list and editor: preserve a readable inset even on compact screens. */
+.tp-device-grid{
+ grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));
+}
+.tp-device-card{
+ display:flex;flex-direction:column;align-items:stretch;gap:14px;
+ padding:clamp(16px,2.1vw,25px);
+}
+.tp-device-card-header{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.tp-device-card-header>div{flex:1 1 11rem;min-width:0}
+.tp-device-card-inventory{
+ color:var(--season-ui-accent,#ffa7d9);font-size:.77rem;line-height:1.35;
+ font-weight:800;letter-spacing:.045em;font-variant-numeric:tabular-nums;
+}
+.tp-device-card h3{margin:4px 0 0;font-size:clamp(1.05rem,2vw,1.3rem);line-height:1.25}
+.tp-device-card .tp-device-status{
+ flex:0 1 auto;display:inline-flex;align-items:center;min-height:28px;max-width:100%;
+ padding:4px 10px;line-height:1.3;white-space:normal;
+ border:1px solid var(--season-ui-border,#675372);border-radius:999px;
+ color:var(--season-ui-text,#f7e8ff);background:var(--season-ui-raised,#493052);
+ font-weight:650;font-size:.81rem;
+}
+.tp-device-card .tp-device-card-info{display:grid;min-width:0;gap:4px}
+.tp-device-card p{margin:0;line-height:1.45}
+.tp-device-card .tp-device-card-serial{color:var(--season-ui-text,#f7e8ff)}
+.tp-device-card .tp-device-card-meta{color:var(--season-ui-muted,#d0bfd9);font-size:.87rem}
+.tp-device-card .tp-ticket-actions{
+ margin:0;margin-top:auto;padding-top:12px;border-top:1px solid var(--season-ui-border,#675372);
+}
+.tp-device-card .tp-ticket-actions button,
+#tp-device-dialog button:not(.primary){
+ box-sizing:border-box;min-height:36px;max-width:100%;padding:7px 12px;
+ border:1px solid var(--season-ui-border,#675372);border-radius:9px;
+ background:var(--season-ui-raised,#493052);color:var(--season-ui-text,#f7e8ff);
+ font-weight:650;line-height:1.3;white-space:normal;overflow-wrap:anywhere;
+}
+.tp-device-card .tp-ticket-actions button:hover:not(:disabled),
+#tp-device-dialog button:not(.primary):hover:not(:disabled){
+ border-color:var(--season-ui-accent,#ffa7d9);
+ background:color-mix(in srgb,var(--season-ui-accent,#ffa7d9) 15%,var(--season-ui-raised,#493052));
+}
+.tp-device-card .tp-ticket-actions button:focus-visible,
+#tp-device-dialog button:focus-visible,#tp-device-dialog summary:focus-visible{
+ outline:2px solid var(--season-ui-accent,#ffa7d9);outline-offset:2px;
+}
+dialog#tp-device-dialog{
+ width:min(1320px,calc(100vw - 32px));max-width:calc(100vw - 32px);
+ max-height:calc(100dvh - 32px);overflow:auto;overscroll-behavior:contain;
+ margin:auto;padding:clamp(18px,2.3vw,34px);border-radius:18px;
+ scrollbar-width:thin;scrollbar-color:var(--season-ui-accent,#ffa7d9) transparent;
+ overflow-wrap:anywhere;
+}
+#tp-device-dialog h2,#tp-device-dialog h3{line-height:1.25}
+#tp-device-dialog .tp-device-dialog-heading{margin:0}
+#tp-device-dialog .tp-device-dialog-heading h2{margin:0 0 5px}
+#tp-device-dialog .tp-device-dialog-heading p{margin:0}
+#tp-device-dialog .tp-device-editor-form{gap:16px;min-width:0}
+#tp-device-dialog .tp-device-required{
+ grid-template-columns:repeat(2,minmax(0,1fr));
+}
+#tp-device-dialog .tp-device-extra{
+ min-width:0;margin:0;padding:12px 14px 14px;border:1px solid var(--season-ui-border,#675372);
+ border-radius:12px;background:var(--season-ui-raised,#493052);
+}
+#tp-device-dialog .tp-device-extra summary{cursor:pointer;font-weight:700;line-height:1.35}
+#tp-device-dialog .tp-device-extra[open] summary{margin-bottom:13px}
+#tp-device-dialog .tp-device-extra .tp-device-fields{grid-template-columns:repeat(4,minmax(0,1fr))}
+#tp-device-dialog .tp-device-notes{margin:12px 0 0}
+#tp-device-dialog .tp-device-editor-form label{gap:5px;line-height:1.35}
+#tp-device-dialog .tp-device-editor-form input,
+#tp-device-dialog .tp-device-editor-form select,
+#tp-device-dialog .tp-device-editor-form textarea{width:100%;max-width:100%;min-width:0}
+#tp-device-dialog .tp-device-editor-form textarea{min-height:68px;resize:vertical}
+#tp-device-dialog .tp-device-editor-form .tp-ticket-actions{justify-content:flex-end;margin-top:0}
+@media(max-width:900px){
+ #tp-device-dialog .tp-device-extra .tp-device-fields{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:580px){
+ dialog#tp-device-dialog{width:calc(100vw - 16px);max-width:calc(100vw - 16px);max-height:calc(100dvh - 16px);padding:16px;border-radius:13px}
+ #tp-device-dialog .tp-device-required,#tp-device-dialog .tp-device-extra .tp-device-fields{grid-template-columns:minmax(0,1fr)}
+ #tp-device-dialog .tp-device-extra{padding:10px}
+ #tp-device-dialog .tp-device-editor-form .tp-ticket-actions button{flex:1 1 110px}
+}

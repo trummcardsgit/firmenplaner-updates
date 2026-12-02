@@ -315,3 +315,136 @@ dialog.tp-ticket-dialog.tp-ticket-dialog-wide{
 .tp-clipboard-tile button{min-height:32px}
 .tp-attachment-file{display:flex;flex-wrap:wrap;gap:8px;overflow-wrap:anywhere}
 .tp-attachment-preview img{display:block;width:auto;max-width:100%;height:auto;max-height:70dvh;object-fit:contain;margin:12px auto}
+
+/* Large work editors share one scroll container, preserving the rounded frame. */
+dialog.tp-ticket-dialog.tp-ticket-dialog-wide,
+dialog#editor{
+ box-sizing:border-box;width:min(1440px,calc(100vw - 40px));max-width:calc(100vw - 40px);
+ max-height:calc(100dvh - 40px);margin:auto;padding:0;overflow:hidden;border-radius:18px;
+}
+dialog.tp-ticket-dialog.tp-ticket-dialog-wide #tp-ticket-local-form,
+dialog#editor #entry-form{
+ box-sizing:border-box;min-width:0;max-height:calc(100dvh - 42px);
+ padding:clamp(16px,2.4vw,32px);overflow:auto;overscroll-behavior:contain;
+}
+#entry-form .fields{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
+#entry-form .fields>*{min-width:0}
+#entry-form .wide,#entry-form .tp-dictation{grid-column:1/-1}
+#entry-rich-editor [data-ticket-editor]{
+ max-height:none;height:auto;overflow:visible;grid-template-rows:auto;
+ border:1px solid var(--season-ui-border,#52545f);border-radius:12px;
+}
+#entry-rich-editor .tp-rich-surface{
+ width:100%;height:auto;min-height:clamp(170px,29dvh,310px);max-height:none;overflow:visible;
+}
+.tp-entry-description{margin:0 0 12px}
+@media(max-width:640px){
+ dialog.tp-ticket-dialog.tp-ticket-dialog-wide,dialog#editor{
+  width:calc(100vw - 16px);max-width:calc(100vw - 16px);max-height:calc(100dvh - 16px);border-radius:12px;
+ }
+ dialog.tp-ticket-dialog.tp-ticket-dialog-wide #tp-ticket-local-form,dialog#editor #entry-form{
+  padding:14px;max-height:calc(100dvh - 18px);
+ }
+ #entry-form .fields{grid-template-columns:minmax(0,1fr)}
+}
+/* Season-aware ticket controls. The default tokens follow Vice City, and
+   the live season palette supplies the same roles without a season lookup. */
+.tp-ticket-card .tp-ticket-actions button:is([data-tp-action="close"],[data-tp-action="task"],[data-tp-action="comment"],[data-tp-action="reassign"],[data-tp-action="files"]),
+.tp-ticket-comment .tp-comment-actions button,
+.tp-ticket-comment .tp-file-chip,
+.tp-ticket-dialog .tp-attachment-file button,
+.tp-ticket-dialog:has(.tp-attachment-preview) #tp-ticket-cancel {
+  --tp-ticket-control-tint: var(--season-ui-accent, #ff92c8);
+  min-height: 36px;
+  max-width: 100%;
+  border: 1px solid var(--season-ui-accent-a62, #a76d99);
+  border-color: color-mix(in srgb, var(--tp-ticket-control-tint) 62%, var(--season-ui-border, #704b79));
+  border-radius: 9px;
+  padding: 7px 11px;
+  background: var(--season-ui-raised, #453152);
+  background: linear-gradient(130deg, color-mix(in srgb, var(--tp-ticket-control-tint) 19%, var(--season-ui-input, #21182f)), var(--season-ui-surface, #30203f));
+  color: var(--season-ui-text, #fff4ff);
+  font-size: .86rem;
+  font-weight: 650;
+  line-height: 1.3;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.tp-ticket-card .tp-ticket-actions [data-tp-action="close"] {
+  background: var(--vc-gradient, linear-gradient(115deg, #ff92c8, #b593f8));
+  border-color: var(--season-ui-accent, #ff92c8);
+  color: var(--season-ui-buttonText, #2e1734);
+}
+.tp-ticket-card .tp-ticket-actions button:is([data-tp-action="task"],[data-tp-action="reassign"],[data-tp-action="files"]),
+.tp-ticket-dialog .tp-attachment-file button[data-image-index] {
+  --tp-ticket-control-tint: var(--season-ui-secondary, #b593f8);
+}
+.tp-ticket-comment .tp-comment-actions button[data-tp-action="delete-comment"],
+.tp-ticket-dialog .tp-attachment-file button[data-remove-file] {
+  --tp-ticket-control-tint: var(--season-ui-danger, #ff8297);
+}
+.tp-ticket-card .tp-ticket-actions button:is([data-tp-action="close"],[data-tp-action="task"],[data-tp-action="comment"],[data-tp-action="reassign"],[data-tp-action="files"]):hover:not(:disabled),
+.tp-ticket-comment :is(.tp-comment-actions button,.tp-file-chip):hover:not(:disabled),
+.tp-ticket-dialog .tp-attachment-file button:hover:not(:disabled),
+.tp-ticket-dialog:has(.tp-attachment-preview) #tp-ticket-cancel:hover:not(:disabled) {
+  border-color: var(--tp-ticket-control-tint);
+  box-shadow: 0 2px 12px var(--season-ui-accent-a20, #ff92c833);
+  filter: brightness(1.09);
+}
+.tp-ticket-card .tp-ticket-actions button:is([data-tp-action="close"],[data-tp-action="task"],[data-tp-action="comment"],[data-tp-action="reassign"],[data-tp-action="files"]):focus-visible,
+.tp-ticket-comment :is(.tp-comment-actions button,.tp-file-chip):focus-visible,
+.tp-ticket-dialog .tp-attachment-file button:focus-visible,
+.tp-ticket-dialog:has(.tp-attachment-preview) #tp-ticket-cancel:focus-visible,
+.tp-ticket-card .tp-device-links [data-tp-action="device"]:focus-visible {
+  outline: 2px solid var(--season-ui-accent, #ff92c8);
+  outline-offset: 2px;
+}
+
+.tp-ticket-comment .tp-comment-actions button,
+.tp-ticket-dialog .tp-attachment-file button[data-remove-file] {
+  display: inline-grid;
+  place-items: center;
+  min-width: 36px;
+  padding-inline: 8px;
+  color: var(--tp-ticket-control-tint);
+}
+.tp-ticket-dialog .tp-attachment-file button[data-file-index] {
+  flex: 1 1 230px;
+  min-width: 0;
+  text-align: start;
+}
+.tp-ticket-comment .tp-file-chip > :last-child { min-width: 0; }
+.tp-ticket-comment .tp-file-chip small { color: var(--season-ui-muted, #d0bfd9); }
+.tp-ticket-card .tp-device-links { align-items: center; }
+.tp-ticket-card .tp-device-links [data-tp-action="device"] {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 28px;
+  max-width: 100%;
+  padding: 3px 8px;
+  border-radius: 999px;
+  color: var(--season-ui-text, #fff4ff);
+  font-size: .78rem;
+  line-height: 1.24;
+  overflow-wrap: anywhere;
+}
+.tp-ticket-card .tp-device-links [data-tp-action="device"] img,
+.tp-ticket-card .tp-device-links [data-tp-action="device"] svg {
+  flex: 0 0 13px;
+  width: 13px;
+  height: 13px;
+  object-fit: contain;
+}
+@media (pointer: coarse) {
+  .tp-ticket-card .tp-device-links [data-tp-action="device"] { min-height: 36px; }
+}
+.tp-season-control-icon {
+  display: block;
+  width: 17px;
+  height: 17px;
+  flex: none;
+}
+.tp-ticket-card .tp-device-links .tp-season-device-icon { color: var(--season-ui-accent, #ff92c8); }
+.tp-ticket-card .tp-device-links [data-tp-action="device"] > span { min-width: 0; }
+.tp-ticket-dialog .tp-attachment-file { align-items: center; }

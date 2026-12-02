@@ -58,7 +58,7 @@ const tokenTags={b:"strong",i:"em",u:"u",s:"s"};
 // these four balanced formatting tokens can produce HTML elements.
 function inline(s,depth=0){
  if(depth>12)return escape(s);
- const pattern=/\\([\\*_\x7e\[\]])|\[\[([bius])\]\]/g;
+ const pattern=/\\([\\*_\x7e\[\]#•-]|\d(?=\d*\.[ \t]))|\[\[([bius])\]\]/g;
  let out="",pos=0;
  for(let m;(m=pattern.exec(s));){
   if(m[1]){out+=legacyInline(s.slice(pos,m.index))+escape(m[1]);pos=pattern.lastIndex;continue;}
@@ -72,9 +72,9 @@ function inline(s,depth=0){
  return out+legacyInline(s.slice(pos));
 }
 
-export function ticketEditorMarkup(name,label,max=20000,value=""){
+export function ticketEditorMarkup(name,label,max=20000,value="",{required=true}={}){
  const tools=[["bold","B","Fett"],["italic","I","Kursiv"],["underline","U","Unterstrichen"],["strike","S","Durchgestrichen"],["heading","H","Überschrift"],["bullet","•","Aufzählung"],["number","1.","Nummerierung"],["check","☑","Checkliste"]];
- return '<div class="tp-rich-editor" data-ticket-editor data-max="'+Number(max)+'"><label id="tp-rich-label-'+escape(name)+'" for="tp-rich-'+escape(name)+'">'+escape(label)+'</label><div class="tp-rich-toolbar" role="group" aria-label="Textformatierung">'+tools.map(([cmd,symbol,title])=>'<button type="button" data-rich-command="'+cmd+'" title="'+title+'" aria-label="'+title+'" class="tp-rich-tool tp-rich-tool-'+cmd+'">'+symbol+'</button>').join("")+'</div><div id="tp-rich-'+escape(name)+'" class="tp-rich-surface" contenteditable="true" role="textbox" aria-multiline="true" aria-labelledby="tp-rich-label-'+escape(name)+'" aria-required="true" tabindex="0" spellcheck="true"></div><input type="hidden" data-rich-value name="'+escape(name)+'" value="'+escape(value)+'"><small>Text markieren und direkt formatieren. Checkliste: Enter erzeugt ein neues Kästchen; Enter bei leerem Kästchen beendet die Liste.</small><small class="tp-rich-error" role="alert" hidden></small></div>';
+ return '<div class="tp-rich-editor" data-ticket-editor data-optional="'+String(!required)+'" data-max="'+Number(max)+'"><label id="tp-rich-label-'+escape(name)+'" for="tp-rich-'+escape(name)+'">'+escape(label)+'</label><div class="tp-rich-toolbar" role="group" aria-label="Textformatierung">'+tools.map(([cmd,symbol,title])=>'<button type="button" data-rich-command="'+cmd+'" title="'+title+'" aria-label="'+title+'" class="tp-rich-tool tp-rich-tool-'+cmd+'">'+symbol+'</button>').join("")+'</div><div id="tp-rich-'+escape(name)+'" class="tp-rich-surface" contenteditable="true" role="textbox" aria-multiline="true" aria-labelledby="tp-rich-label-'+escape(name)+'" aria-required="'+String(required)+'" tabindex="0" spellcheck="true"></div><input type="hidden" data-rich-value name="'+escape(name)+'" value="'+escape(value)+'"><small>Text markieren und direkt formatieren. Checkliste: Enter erzeugt ein neues Kästchen; Enter bei leerem Kästchen beendet die Liste.</small><small class="tp-rich-error" role="alert" hidden></small></div>';
 }
 const literal=s=>s.replace(/\u00a0/g," ").replace(/\u200b/g,"").replace(/[\\*_\x7e\[\]]/g,m=>"\\"+m);
 const blockTags=new Set(["DIV","P","LI","UL","OL","H1","H2","H3","H4","H5","H6","PRE","BLOCKQUOTE","SECTION","ARTICLE","ADDRESS"]);
@@ -117,6 +117,7 @@ function rowText(row,index=0){
  const kind=rowKind(row),body=bodyOf(row),text=inlineText(body),indent=row.dataset.richIndent||"";
  if(kind==="check")return indent+"- ["+(row.querySelector("input")?.checked?"x":" ")+"] "+text;
  if(kind==="heading")return indent+"#".repeat(Math.max(1,Math.min(3,Number(row.dataset.richHeading)||2)))+" "+text;
+ if(kind==="plain"&&/^[ \t]*(?:#{1,3}|[-•]|\d+\.)[ \t]/.test(text))return text.replace(/^([ \t]*)/,"$1\\");
  if(kind==="bullet")return indent+(row.dataset.richListMarker==="•"?"•":"-")+" "+text;
  if(kind==="number")return indent+(row.querySelector(".tp-rich-bullet")?.textContent.trim()||"1.")+" "+text;
  return text;
@@ -173,7 +174,7 @@ export function mountTicketEditor(root){
  const sync=(validate=false)=>{
   const encoded=serializeTicketEditor(surface);field.value=encoded===baseline?initial:encoded;
   const plain=[...surface.querySelectorAll("[data-rich-row]")].map(r=>bodyOf(r).textContent).join("").trim()||surface.textContent.trim();
-  const error=!plain?"Bitte Text eingeben.":field.value.length>max?"Der Text ist zu lang (maximal "+max+" Zeichen).":"";
+  const error=!plain&&root.dataset.optional!=="true"?"Bitte Text eingeben.":field.value.length>max?"Der Text ist zu lang (maximal "+max+" Zeichen).":"";
   message.hidden=!error||!validate;message.textContent=validate?error:"";
   if(validate&&error){surface.focus();return false;}return true;
  };

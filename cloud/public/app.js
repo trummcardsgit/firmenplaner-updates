@@ -1,3 +1,4 @@
+import {createEntryTextEditor,entryPlainText,entryTextHtml} from "./entry-text-editor.js";
 import {startupScreen,preloadSeasonArtwork} from "./startup-screen.js";
 import {validWorkCategory,workCategory,workCategoryOptions,workCategoryBadge,syncEntryCategory,filterSolutions} from "./work-categories.js";
 import {installCompanySearch} from "./company-search.js";
@@ -425,7 +426,7 @@ function row(e){let meta=chip(company(e.company_id),"gold")+chip(e.kind==="note"
 if(e.kind==="task"&&e.project_id)meta+=chip("📁 "+features.projectName(e.project_id),"");
 if(e.kind==="task")meta+=chip(e.status==="done"?"Erledigt":overdue(e)?"Überfällig":"Offen",e.status==="done"?"green":overdue(e)?"red":"");
 if(e.priority==="high")meta+=chip("Dringend","red");
-return '<article class="item"><div class="meta">'+meta+"</div><h3>"+esc(e.title)+"</h3>"+(e.description?"<p>"+esc(e.description)+"</p>":"")+'<div class="meta">'+(e.due_at?"<span>📅 Fällig: "+esc(fmt(e.due_at))+"</span>":"")+(e.remind_at?"<span>🔔 Erinnerung: "+esc(fmt(e.remind_at))+"</span>":"")+'</div><div class="actions"><button data-edit="'+e.id+'">Bearbeiten / Dateien</button>'+(e.kind==="note"?'<button data-convert="'+e.id+'">Als Aufgabe</button>':'<button data-status="'+e.id+'">'+(e.status==="done"?"Wieder öffnen":"Erledigen")+"</button>")+'<button class="danger" data-delete="'+e.id+'">Löschen</button></div></article>';}
+return '<article class="item"><div class="meta">'+meta+"</div><h3>"+esc(e.title)+"</h3>"+(e.description?'<div class="tp-rich-content tp-entry-description">'+entryTextHtml(e.description)+"</div>":"")+'<div class="meta">'+(e.due_at?"<span>📅 Fällig: "+esc(fmt(e.due_at))+"</span>":"")+(e.remind_at?"<span>🔔 Erinnerung: "+esc(fmt(e.remind_at))+"</span>":"")+'</div><div class="actions"><button data-edit="'+e.id+'">Bearbeiten / Dateien</button>'+(e.kind==="note"?'<button data-convert="'+e.id+'">Als Aufgabe</button>':'<button data-status="'+e.id+'">'+(e.status==="done"?"Wieder öffnen":"Erledigen")+"</button>")+'<button class="danger" data-delete="'+e.id+'">Löschen</button></div></article>';}
 function list(items,empty){return items.length?items.map(row).join(""):'<div class="empty">'+esc(empty||"Keine Einträge vorhanden.")+"</div>";}
 function metric(t,n,h){return '<div class="metric '+(h||"")+'"><strong>'+n+"</strong><span>"+esc(t)+"</span></div>";}
 async function refreshCareerChallenges(uid){
@@ -479,7 +480,7 @@ function openResolution(entry){
  $("solution-entry-id").value=entry.id;
  $("solution-problem-title").textContent=entry.title;
  $("solution-problem-category").textContent=workCategory(entry.work_category);
- $("solution-problem-description").textContent=entry.description||"";
+ $("solution-problem-description").textContent=entryPlainText(entry.description);
  const previousSolution=state.solutions.find(s=>s.source_entry_id===entry.id);
  $("solution-text").value=previousSolution?.solution_text||"";
  $("solution-save-to-library").checked=!!previousSolution;
@@ -562,15 +563,16 @@ const taskProjectSelector=createTaskProjectSelector({
  onError:fail
 });
 const duePresets=installDueDatePresets(document);
+const entryTextEditor=createEntryTextEditor($("entry-rich-editor"),$("entry-description"));
 function openEntry(e){
  if(!state.companies.length){nav("companies");notice("Bitte zuerst eine Firma anlegen.");return;}
  const x=e||{};
  $("entry-id").value=x.id||"";
- $("entry-kind").value=x.kind||"task";
+ $("entry-kind").value=x.kind||(state.view==="notes"?"note":"task");
  $("entry-category").value=validWorkCategory(x.work_category)?x.work_category:"";
  syncEntryCategory($("entry-kind").value,$("entry-category-field"),$("entry-category"));
  $("entry-title").value=x.title||"";
- $("entry-description").value=x.description||"";
+ entryTextEditor.open(x.description);
  $("entry-company").innerHTML=state.companies.map(c=>'<option value="'+c.id+'">'+esc(c.name)+"</option>").join("");
  $("entry-company").value=x.company_id||state.companies[0].id;
  taskProjectSelector.refresh(x.project_id||"");
@@ -744,7 +746,7 @@ $("solution-form").addEventListener("submit",async event=>{
  finally{submit.disabled=false;}
 });
 // Company form is handled by createCompanyEditor.
-$("entry-form").addEventListener("submit",async event=>{event.preventDefault();const lastXpEventId=state.gameEvents[0]?.id||0;const id=$("entry-id").value,kind=$("entry-kind").value,values={owner_id:state.user.id,company_id:$("entry-company").value,title:$("entry-title").value.trim(),description:$("entry-description").value,priority:$("entry-priority").value,status:$("entry-status").value,kind,work_category:kind==="task"?$("entry-category").value:null,project_id:kind==="task"?($("entry-project").value||null):null,due_at:kind==="note"?null:iso($("entry-due").value),remind_at:kind==="note"?null:iso($("entry-remind").value),reminder_sent_at:null,updated_at:new Date().toISOString()};if(kind==="task"&&!validWorkCategory(values.work_category))return notice("Bitte eine Kategorie auswählen.");if(values.remind_at&&!values.due_at)return notice("Bitte einen Fälligkeitstermin auswählen.");try{const r=id?await db.from("tp_entries").update(values).eq("id",id):await db.from("tp_entries").insert(values);if(r.error)throw r.error;$("editor").close();await load();if(kind==="task"&&values.status==="done")showTaskXp(id||state.gameEvents[0]?.entry_id,lastXpEventId);notice("Eintrag gespeichert.");}catch(e){fail(e)}});
+$("entry-form").addEventListener("submit",async event=>{event.preventDefault();const description=entryTextEditor.read();if(description===null)return;const lastXpEventId=state.gameEvents[0]?.id||0;const id=$("entry-id").value,kind=$("entry-kind").value,values={owner_id:state.user.id,company_id:$("entry-company").value,title:$("entry-title").value.trim(),description,priority:$("entry-priority").value,status:$("entry-status").value,kind,work_category:kind==="task"?$("entry-category").value:null,project_id:kind==="task"?($("entry-project").value||null):null,due_at:kind==="note"?null:iso($("entry-due").value),remind_at:kind==="note"?null:iso($("entry-remind").value),reminder_sent_at:null,updated_at:new Date().toISOString()};if(kind==="task"&&!validWorkCategory(values.work_category))return notice("Bitte eine Kategorie auswählen.");if(values.remind_at&&!values.due_at)return notice("Bitte einen Fälligkeitstermin auswählen.");try{const r=id?await db.from("tp_entries").update(values).eq("id",id):await db.from("tp_entries").insert(values);if(r.error)throw r.error;$("editor").close();await load();if(kind==="task"&&values.status==="done")showTaskXp(id||state.gameEvents[0]?.entry_id,lastXpEventId);notice("Eintrag gespeichert.");}catch(e){fail(e)}});
 window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();installPrompt=e;});
 window.addEventListener("appinstalled",()=>{installPrompt=null;notice("RHTFLOW installiert.");});
 const pushEndpoint=cfg.supabaseUrl+"/functions/v1/tp-background-push";
