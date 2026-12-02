@@ -15,6 +15,7 @@ function legacyInline(s,depth=0){
 }
 const checkPattern=/^(\s*(?:-\s+)?\[)([ xX])(\]\s*)(.*)$/;
 // Toggle only the marker character in the original text, without serializing rich markup.
+export function hasTicketChecklist(value){return String(value??"").split(/\r?\n/).some(line=>checkPattern.test(line));}
 export function setTicketCheckState(value,line,checked){
  if(typeof value!=="string"||!Number.isSafeInteger(line)||line<0||typeof checked!=="boolean")return null;
  const parts=value.split(/(\r?\n)/),index=line*2;
