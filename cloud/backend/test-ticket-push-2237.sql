@@ -11,10 +11,10 @@ revoke all on tp_private.ticket_initial_recipients from public,anon,authenticate
 insert into tp_private.ticket_initial_recipients(ticket_id,user_id)
  select distinct n.ticket_id,n.recipient_id from public.tp_ticket_notifications n
  join public.tp_ticket_events e on e.id=n.event_id and e.ticket_id=n.ticket_id
- where e.kind='created' on conflict do nothing;
+ where e.kind='created' and exists(select 1 from public.tp_tickets t where t.id=n.ticket_id and t.recurring_series_id is null) on conflict do nothing;
 create function tp_private.record_ticket_push_recipients() returns trigger language plpgsql security definer set search_path='' as $$
 begin
- if new.kind='created' then
+ if new.kind='created' and exists(select 1 from public.tp_tickets t where t.id=new.ticket_id and t.recurring_series_id is null) then
   insert into tp_private.ticket_initial_recipients(ticket_id,user_id)
    select new.ticket_id,c.user_id from public.tp_ticket_candidates c where c.ticket_id=new.ticket_id on conflict do nothing;
  elsif new.kind='accepted' then
