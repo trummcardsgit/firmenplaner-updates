@@ -42,7 +42,7 @@ const fixture={tp_tickets:[
 let calls=[];
 const db={from(table){return {select(){return this},eq(){return this},order(){return this},async range(){return {data:fixture[table]||[]}}}},
  async rpc(fn,args){calls.push({fn,args});if(fn==="tp_edit_ticket"){Object.assign(fixture.tp_tickets[0],{title:args.p_title,company_id:args.p_company,priority:args.p_priority,description:args.p_description,work_category:args.p_work_category});fixture.tp_ticket_events.push({ticket_id:1,kind:"description_edited",message:"Edited"});}
- if(fn==="tp_ticket_comment")fixture.tp_ticket_events.push({ticket_id:1,kind:"comment",message:args.p_message});return {data:null};}};
+ if(fn==="tp_add_ticket_comment"){fixture.tp_ticket_events.push({id:4,ticket_id:1,actor_id:"a",kind:"comment",message:args.p_message});return {data:4};}return {data:null};}};
 const timer=globalThis.setInterval;globalThis.setInterval=()=>0;
 const center=createTicketCenter({db,userId:()=>"a",isAdmin:()=>false,notice(){},fail(e){throw e}});
 globalThis.setInterval=timer;
@@ -67,7 +67,7 @@ form=document.querySelector("#tp-ticket-local-form");assert.ok(form.querySelecto
 form.querySelector("[contenteditable=true]").innerHTML='<div data-rich-row class="tp-rich-line"><span class="tp-rich-body"><u>Note</u></span></div><div data-rich-row class="tp-rich-check"><input type="checkbox"><span class="tp-rich-body">Todo</span></div>';
 form.dispatchEvent(new ui.window.Event("submit",{bubbles:true,cancelable:true}));
 await new Promise(r=>setTimeout(r,0));
-assert.equal(calls[1].fn,"tp_ticket_comment");
+assert.equal(calls[1].fn,"tp_add_ticket_comment");
 const savedComment=document.querySelector('[data-ticket-id="1"] .tp-ticket-comment .tp-ticket-comment-message');
 assert.ok(savedComment,"Saved comment is rendered directly on the ticket");
 assert.match(savedComment.innerHTML,/<u>Note<\/u>/);

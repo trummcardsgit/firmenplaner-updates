@@ -29,13 +29,13 @@ const db={storage:{from(bucket){
  async download(path){const match=window.uploads.find(f=>f.path===path);return match?{data:match.file}:{error:Error("Missing mock image")};}};
  }},from(table){
  if(table==="tp_ticket_filter_preferences"){let draft;return {select(){return this},eq(){return this},async range(){window.reads++;return {data:window.prefs?[window.prefs]:[]}},upsert(value){draft=value;return this},async single(){window.prefs=structuredClone(draft);return {data:{category:draft.category}}}};}
- return {select(){return this},eq(){return this},order(){return this},async range(){window.reads++;return {data:structuredClone(fixture[table]||[])}}};
+ return {select(){return this},eq(){return this},order(){return this},async range(){window.reads++;if(table==="tp_ticket_attachment_index")return {data:window.uploads.map(x=>{const p=x.path.split("/");return {ticket_id:p[0],uploader:p[1],comment_id:p.length===4?p[2]:null,path:x.path,filename:p.at(-1).slice(37),bytes:x.file.size};})};return {data:structuredClone(fixture[table]||[])}}};
  },async rpc(fn,args){
  window.calls.push({fn,args:structuredClone(args)});
  const row=fixture.tp_tickets.find(t=>String(t.id)===String(args.p_ticket));
  if(fn==="tp_create_ticket"){fixture.tp_tickets.push({id:5,title:args.p_title,description:args.p_description,company_id:args.p_company,priority:args.p_priority,work_category:args.p_work_category,status:"open",creator_id:"u",created_at:"2026-12-03T08:00:00Z"});return {data:5};}
  if(fn==="tp_edit_ticket"){Object.assign(row,{title:args.p_title,description:args.p_description,company_id:args.p_company,priority:args.p_priority,work_category:args.p_work_category});return {data:null};}
- if(fn==="tp_ticket_comment"){fixture.tp_ticket_events.push({id:2,ticket_id:row.id,kind:"comment",actor_id:"u",created_at:"2026-12-02T10:00:00Z",message:args.p_message});return {data:null};}
+ if(fn==="tp_add_ticket_comment"){fixture.tp_ticket_events.push({id:2,ticket_id:row.id,kind:"comment",actor_id:"u",created_at:"2026-12-02T10:00:00Z",message:args.p_message});return {data:2};}
  throw Error("Unexpected RPC "+fn);
  }};
 const center=createTicketCenter({db,userId:()=>"u",isAdmin:()=>false,notice(){},fail:e=>window.errors.push(e.message)});
@@ -200,9 +200,9 @@ try{
   assert.equal(await dialog.locator('[data-rich-value]').inputValue(),expected);
   await pasteImage();await preview.waitFor({state:"visible"});await page.waitForFunction(()=>document.querySelector(".tp-clipboard-tile img")?.naturalWidth===32);
   await dialog.locator('button[type="submit"]').click();await page.waitForFunction(()=>document.querySelectorAll('[data-ticket-id="1"] .tp-ticket-comment-message').length===2);
-  assert.equal(await page.evaluate(()=>window.calls.find(c=>c.fn==="tp_ticket_comment").args.p_message),expected);
-  assert.equal(await page.evaluate(()=>window.uploads.length),3);
-  assert.match(await page.evaluate(()=>window.uploads[2].path),/^1\/u\//);
+  assert.equal(await page.evaluate(()=>window.calls.find(c=>c.fn==="tp_add_ticket_comment").args.p_message),expected);
+  assert.equal(await page.evaluate(()=>window.uploads.length),3);assert.equal(await card(1).locator('[data-comment-id="2"] .tp-file-chip').count(),1);
+  assert.match(await page.evaluate(()=>window.uploads[2].path),/^1\/u\/2\//);
   const latest=card(1).locator(".tp-ticket-comment-message").first();
   assert.equal(await latest.locator(":scope > *").count(),6);
   assert.equal(await latest.locator(":scope > .tp-rich-line").nth(0).textContent(),"Erster Absatz");

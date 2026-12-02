@@ -18,9 +18,9 @@ const fixture={
 let calls=[],failures=[];
 const db={from(table){return {select(){return this},eq(){return this},order(){return this},async range(){return {data:fixture[table]||[]}}}},async rpc(fn,args){
  calls.push({fn,args});
- assert.equal(fn,"tp_ticket_comment");assert.equal(String(args.p_ticket),"1");
+ assert.equal(fn,"tp_add_ticket_comment");assert.equal(String(args.p_ticket),"1");
  fixture.tp_ticket_events.push({id:4,ticket_id:1,kind:"comment",actor_id:"u",created_at:"2026-12-01T15:30:00Z",message:args.p_message});
- return {data:null};
+ return {data:4};
 }};
 const timer=globalThis.setInterval;globalThis.setInterval=()=>0;
 const center=createTicketCenter({db,userId:()=>"u",isAdmin:()=>false,notice(){},fail(e){failures.push(e)}});
