@@ -252,3 +252,66 @@ html.tp-season-active{--vc-pink:var(--season-accent,var(--season-ui-accent,#ff6b
 .vice-city-theme #tp-mobile-menu-groups [data-group-panel="management"] :is(.tp-nav-icon,.tp-ticket-nav,.tp-enterprise-menu-icon,.tp-season-nav-icon){display:block;width:30px;height:30px;flex:0 0 30px;object-fit:contain}
 #tp-mobile-menu-groups .tp-nav-icon--settings{background:url("./icons/nav-settings.webp") center/contain no-repeat}
 .tp-theme-management-children{display:grid;gap:4px;padding:4px 0 6px 12px;border-left:1px solid var(--season-ui-accent,#bd83c9);margin-left:10px;color:var(--season-ui-muted,#cab2d8)}
+
+/* Inline ticket checklist: retain the season accent and make completion easy to see. */
+.tp-ticket-description input[data-check-line]{cursor:pointer;width:20px;height:20px;flex-basis:20px}
+.tp-ticket-description input[data-check-line]:disabled{cursor:wait;opacity:.65}
+.tp-ticket-description .tp-rich-check input:checked+span{text-decoration:line-through;color:var(--season-ui-muted,#cab2d8)}
+.tp-ticket-description input[data-check-line]:focus-visible{outline:2px solid var(--season-ui-accent,#b47adf);outline-offset:3px}
+.tp-checklist-autosave{display:block;color:var(--season-ui-muted,#cab2d8);font-size:.78rem;margin:5px 0 8px}
+
+/* Expanded ticket forms: only editor dialogs grow, and other dialogs keep their original size. */
+dialog.tp-ticket-dialog.tp-ticket-dialog-wide{
+ box-sizing:border-box;width:min(1140px,calc(100vw - 32px));max-width:calc(100vw - 32px);
+ max-height:calc(100dvh - 32px);margin:auto;padding:0;overflow:hidden;border-radius:18px;
+}
+/* Keep the rounded outer frame intact by scrolling the form inside it. */
+.tp-ticket-dialog-wide #tp-ticket-local-form{
+ box-sizing:border-box;gap:16px;min-width:0;max-height:calc(100dvh - 34px);
+ padding:clamp(16px,2.4vw,30px);overflow:auto;overscroll-behavior:contain;
+ grid-auto-rows:max-content;align-content:start;
+ scrollbar-width:thin;scrollbar-color:var(--season-ui-accent,#a86ab3) transparent;
+}
+.tp-ticket-form-meta{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px 18px;min-width:0}
+.tp-ticket-form-meta label,.tp-ticket-dialog-wide fieldset{min-width:0}
+.tp-ticket-dialog-wide input:not([type=checkbox]),.tp-ticket-dialog-wide select{box-sizing:border-box;min-width:0;max-width:100%}
+/* The shared document editor class imposes its own scroll container.
+   Let both ticket-editor layers grow naturally; only the outer dialog scrolls. */
+.tp-ticket-dialog-wide .tp-rich-editor[data-ticket-editor]{
+ box-sizing:border-box;height:auto;max-height:none;overflow:visible;
+ grid-template-rows:auto;grid-auto-rows:max-content;align-content:start;
+ /* Shared document editors have an open top edge because they sit below a toolbar.
+    The ticket editor is standalone, so it needs all four borders and corners. */
+ border:1px solid var(--season-ui-border,#52545f);border-radius:12px;
+}
+.tp-ticket-dialog-wide .tp-rich-surface{box-sizing:border-box;height:auto;min-height:clamp(260px,43dvh,500px);max-height:none;overflow:visible;width:100%;padding:16px;line-height:1.55}
+.tp-ticket-dialog-wide .tp-rich-toolbar{gap:8px}
+.tp-ticket-dialog-wide .tp-ticket-actions{justify-content:flex-end}
+#tp-ticket-sort{flex:1.3;min-width:min(212px,100%);max-width:100%}
+@media(max-width:640px){
+ dialog.tp-ticket-dialog.tp-ticket-dialog-wide{width:calc(100vw - 16px);max-width:calc(100vw - 16px);max-height:calc(100dvh - 16px);border-radius:12px}
+ .tp-ticket-dialog-wide #tp-ticket-local-form{max-height:calc(100dvh - 18px);padding:14px}
+ .tp-ticket-form-meta{grid-template-columns:minmax(0,1fr);gap:10px}
+ .tp-ticket-dialog-wide .tp-rich-surface{min-height:clamp(220px,38dvh,360px);padding:12px}
+ .tp-ticket-dialog-wide .tp-ticket-actions button{flex:1 1 125px}
+}
+
+/* Rich comments retain explicit line breaks, blank paragraphs, spacing and indentation. */
+.tp-ticket-comment-message,.tp-rich-content,.tp-rich-surface{white-space:pre-wrap;tab-size:4;overflow-wrap:anywhere;line-height:1.55}
+.tp-ticket-comment-message .tp-rich-line,.tp-rich-content .tp-rich-line{display:block;min-height:1.55em}
+.tp-rich-content [data-rich-indent],.tp-rich-surface [data-rich-indent]{padding-inline-start:min(var(--tp-rich-indent,0ch),35%);box-sizing:border-box}
+.tp-ticket-comment-message .tp-rich-check,.tp-ticket-comment-message .tp-rich-list{white-space:pre-wrap;min-height:1.55em;margin-block:0}
+.tp-ticket-comment-message .tp-rich-heading{white-space:pre-wrap}
+.tp-ticket-comment-message .tp-rich-check>span,.tp-ticket-comment-message .tp-rich-list>span:last-child{flex:1;min-width:0;white-space:pre-wrap}
+
+/* Private screenshot attachment previews, separate from the restricted rich text. */
+.tp-clipboard-panel{display:grid;gap:8px;min-width:0;white-space:normal;color:var(--season-ui-text,#f7e8ff)}
+.tp-clipboard-panel small{color:var(--season-ui-muted,#cab2d8)}
+.tp-clipboard-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(150px,100%),1fr));gap:10px}
+.tp-clipboard-grid:empty{display:none}
+.tp-clipboard-tile{min-width:0;display:grid;gap:6px;align-content:start;padding:9px;border:1px solid var(--season-ui-border,#745484);border-radius:8px;background:var(--season-ui-input,#21182f)}
+.tp-clipboard-tile img{width:100%;height:130px;object-fit:contain;background:var(--season-ui-surface,#271a36);border-radius:5px}
+.tp-clipboard-tile span{overflow-wrap:anywhere;font-size:.8rem}
+.tp-clipboard-tile button{min-height:32px}
+.tp-attachment-file{display:flex;flex-wrap:wrap;gap:8px;overflow-wrap:anywhere}
+.tp-attachment-preview img{display:block;width:auto;max-width:100%;height:auto;max-height:70dvh;object-fit:contain;margin:12px auto}

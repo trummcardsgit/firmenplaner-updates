@@ -24,7 +24,7 @@ const src="data:image/webp;base64,UklGRjgAAABXRUJQVlA4ICwAAABwAQCdASoEAAEAAUAmJa
 const design={name:"CI Winter",palette:{accent:"#6ed9ff",background:"#08192e",surface:"#17344d"},assets:{logo:src,background:src,dashboard:src,space:src}};
 try{
  browser=await chromium.launch();
- for(const scenario of ["season","default","error"]){
+ for(const scenario of ["season","storage","default","error"]){
   const context=await browser.newContext({viewport:{width:1280,height:800},serviceWorkers:"block"});
   let unlock,started=false;
   const delayed=new Promise(r=>unlock=r);
@@ -37,8 +37,9 @@ try{
     if(route.request().method()==="OPTIONS")return route.fulfill({status:204,headers});
     if(u.pathname==="/rest/v1/rpc/tp_season_branding"){
      started=true;await delayed;
-     return route.fulfill({status:scenario==="error"?400:200,headers,body:JSON.stringify(scenario==="error"?{message:"CI theme unavailable"}:{revision:"ci",design:scenario==="season"?design:null})});
+     return route.fulfill({status:scenario==="error"?400:200,headers,body:JSON.stringify(scenario==="error"?{message:"CI theme unavailable"}:{revision:"ci",design:scenario==="season"?design:scenario==="storage"?{...design,assets:{...design.assets,background:"storage:background/00000000-0000-4000-8000-000000000001.webp"}}:null})});
     }
+    if(u.pathname.startsWith("/storage/v1/object/")&&u.pathname.endsWith("/tp-season-backgrounds/background/00000000-0000-4000-8000-000000000001.webp"))return route.fulfill({status:200,headers:{...headers,"content-type":"image/webp"},body:Buffer.from(src.split(",")[1],"base64")});
     return route.fulfill({status:200,headers,body:"{}"});
    });
    const page=await context.newPage(),errors=[];
@@ -75,10 +76,10 @@ try{
    await page.locator("#tp-startup-screen").waitFor({state:"hidden"});
    await page.locator("#login-email").waitFor({state:"visible"});
    assert.equal(await page.locator("html").getAttribute("data-startup-pending"),null);
-   if(scenario==="season"){
+   if(scenario==="season"||scenario==="storage"){
     assert.equal(await page.locator(".auth-logo").getAttribute("src"),src);
     const result=await page.evaluate(()=>({active:document.documentElement.classList.contains("tp-season-active"),accent:document.documentElement.style.getPropertyValue("--season-accent"),background:document.documentElement.style.getPropertyValue("--season-art-background")}));
-    assert.equal(result.active,true);assert.equal(result.accent,"#6ed9ff");assert.ok(result.background.includes("data:image/webp"));
+    assert.equal(result.active,true);assert.equal(result.accent,"#6ed9ff");assert.ok(result.background.includes(scenario==="storage"?"blob:":"data:image/webp"));
     await page.waitForFunction(()=>window.__startupPaints.length>0);
     assert.ok((await page.evaluate(()=>window.__startupPaints)).every(p=>!p.pending&&p.season&&p.accent==="#6ed9ff"),"Every visible app frame must already have the current season");
    }
