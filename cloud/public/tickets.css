@@ -263,9 +263,15 @@ html.tp-season-active{--vc-pink:var(--season-accent,var(--season-ui-accent,#ff6b
 /* Expanded ticket forms: only editor dialogs grow, and other dialogs keep their original size. */
 dialog.tp-ticket-dialog.tp-ticket-dialog-wide{
  box-sizing:border-box;width:min(1140px,calc(100vw - 32px));max-width:calc(100vw - 32px);
- max-height:calc(100dvh - 32px);margin:auto;padding:clamp(16px,2.4vw,30px);overscroll-behavior:contain;
+ max-height:calc(100dvh - 32px);margin:auto;padding:0;overflow:hidden;border-radius:18px;
 }
-.tp-ticket-dialog-wide #tp-ticket-local-form{gap:16px;min-width:0}
+/* Keep the rounded outer frame intact by scrolling the form inside it. */
+.tp-ticket-dialog-wide #tp-ticket-local-form{
+ box-sizing:border-box;gap:16px;min-width:0;max-height:calc(100dvh - 34px);
+ padding:clamp(16px,2.4vw,30px);overflow:auto;overscroll-behavior:contain;
+ grid-auto-rows:max-content;align-content:start;
+ scrollbar-width:thin;scrollbar-color:var(--season-ui-accent,#a86ab3) transparent;
+}
 .tp-ticket-form-meta{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px 18px;min-width:0}
 .tp-ticket-form-meta label,.tp-ticket-dialog-wide fieldset{min-width:0}
 .tp-ticket-dialog-wide input:not([type=checkbox]),.tp-ticket-dialog-wide select{box-sizing:border-box;min-width:0;max-width:100%}
@@ -274,13 +280,17 @@ dialog.tp-ticket-dialog.tp-ticket-dialog-wide{
 .tp-ticket-dialog-wide .tp-rich-editor[data-ticket-editor]{
  box-sizing:border-box;height:auto;max-height:none;overflow:visible;
  grid-template-rows:auto;grid-auto-rows:max-content;align-content:start;
+ /* Shared document editors have an open top edge because they sit below a toolbar.
+    The ticket editor is standalone, so it needs all four borders and corners. */
+ border:1px solid var(--season-ui-border,#52545f);border-radius:12px;
 }
 .tp-ticket-dialog-wide .tp-rich-surface{box-sizing:border-box;height:auto;min-height:clamp(260px,43dvh,500px);max-height:none;overflow:visible;width:100%;padding:16px;line-height:1.55}
 .tp-ticket-dialog-wide .tp-rich-toolbar{gap:8px}
 .tp-ticket-dialog-wide .tp-ticket-actions{justify-content:flex-end}
 #tp-ticket-sort{flex:1.3;min-width:min(212px,100%);max-width:100%}
 @media(max-width:640px){
- dialog.tp-ticket-dialog.tp-ticket-dialog-wide{width:calc(100vw - 16px);max-width:calc(100vw - 16px);max-height:calc(100dvh - 16px);padding:14px;border-radius:12px}
+ dialog.tp-ticket-dialog.tp-ticket-dialog-wide{width:calc(100vw - 16px);max-width:calc(100vw - 16px);max-height:calc(100dvh - 16px);border-radius:12px}
+ .tp-ticket-dialog-wide #tp-ticket-local-form{max-height:calc(100dvh - 18px);padding:14px}
  .tp-ticket-form-meta{grid-template-columns:minmax(0,1fr);gap:10px}
  .tp-ticket-dialog-wide .tp-rich-surface{min-height:clamp(220px,38dvh,360px);padding:12px}
  .tp-ticket-dialog-wide .tp-ticket-actions button{flex:1 1 125px}

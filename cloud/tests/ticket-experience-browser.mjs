@@ -78,6 +78,17 @@ try{
    assert.ok(rich.width>=box.width*.83&&rich.height>=220,"editor area "+JSON.stringify(rich));
    assert.equal(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth+1),true,"dialog horizontal overflow");
    for(const selector of [".tp-rich-editor[data-ticket-editor]",".tp-rich-surface"]){
+    const border=await dialog.locator(selector).evaluate(el=>{const s=getComputedStyle(el);return {radii:[s.borderTopLeftRadius,s.borderTopRightRadius,s.borderBottomLeftRadius,s.borderBottomRightRadius].map(parseFloat),widths:[s.borderTopWidth,s.borderRightWidth,s.borderBottomWidth,s.borderLeftWidth].map(parseFloat)}});
+    assert.ok(border.radii.every(r=>r>0&&r===border.radii[0]),"All editor corners uniformly rounded: "+JSON.stringify(border));
+    assert.ok(border.widths.every(w=>w>=1),"Full editor border: "+JSON.stringify(border));
+   }
+   const shell=await dialog.evaluate(el=>{const s=getComputedStyle(el);return {radii:[s.borderTopLeftRadius,s.borderTopRightRadius,s.borderBottomLeftRadius,s.borderBottomRightRadius].map(parseFloat),overflow:s.overflowY,height:el.clientHeight,scrollHeight:el.scrollHeight}});
+   assert.ok(shell.radii.every(r=>r>0&&r===shell.radii[0]),"All dialog corners uniformly rounded");
+   assert.equal(shell.overflow,"hidden","Scroll track stays within rounded shell");
+   assert.ok(shell.scrollHeight<=shell.height+2,"Dialog shell must not scroll");
+   const formGeometry=await dialog.locator("#tp-ticket-local-form").evaluate(el=>({overflow:getComputedStyle(el).overflowY,width:el.clientWidth,scrollWidth:el.scrollWidth}));
+   assert.equal(formGeometry.overflow,"auto");assert.ok(formGeometry.scrollWidth<=formGeometry.width+2,"No horizontal form overflow");
+   for(const selector of [".tp-rich-editor[data-ticket-editor]",".tp-rich-surface"]){
     const geometry=await dialog.locator(selector).evaluate(el=>({overflow:getComputedStyle(el).overflowY,maxHeight:getComputedStyle(el).maxHeight,height:el.clientHeight,scrollHeight:el.scrollHeight}));
     assert.equal(geometry.overflow,"visible","No inner scrolling: "+selector);
     assert.equal(geometry.maxHeight,"none","No editor height cap: "+selector);
@@ -129,7 +140,14 @@ try{
   await pasteImage();await preview.waitFor({state:"visible"});await page.waitForFunction(()=>document.querySelector(".tp-clipboard-tile img")?.naturalWidth===32);
   await checkGeometry();
   assert.ok((await dialog.locator(".tp-rich-surface").boundingBox()).height>initialHeight+600,"Text editor must expand instead of scrolling");
-  assert.ok(await dialog.evaluate(el=>el.scrollHeight>el.clientHeight),"Only the entire dialog scrolls for long text");
+  assert.ok(await dialog.locator("#tp-ticket-local-form").evaluate(el=>el.scrollHeight>el.clientHeight),"Only the full form scrolls for long text");
+  const footer=await dialog.locator("#tp-ticket-local-form").evaluate(form=>{
+   form.scrollTop=form.scrollHeight;
+   const box=form.getBoundingClientRect(),button=form.querySelector('button[type="submit"]').getBoundingClientRect();
+   const result={bottom:button.bottom,formBottom:box.bottom};
+   form.scrollTop=0;return result;
+  });
+  assert.ok(footer.bottom<=footer.formBottom+1,"Save button fully reachable at the bottom: "+JSON.stringify(footer));
   await dialog.locator('button[type="submit"]').click();await page.waitForFunction(()=>window.calls.some(c=>c.fn==="tp_create_ticket")&&document.querySelector('[data-ticket-id="5"]'));
   assert.equal(await page.evaluate(()=>window.calls.find(c=>c.fn==="tp_create_ticket").args.p_description),longDescription);
   assert.equal(await page.evaluate(()=>window.uploads.length),1);
@@ -193,7 +211,7 @@ try{
   assert.equal(await latest.locator("img,script").count(),0);
   assert.match(await latest.textContent(),/<script>alert\(1\)<\/script>/);
   assert.deepEqual(await page.evaluate(()=>window.errors),[]);assert.deepEqual(errors,[]);
-  console.log("Chromium "+viewport.width+"x"+viewport.height+": responsive create/edit/comment dialogs, no nested scrollbars, long text expansion and shrink, clipboard preview/cancel/remove/private save/edit/comment/retry, all sort modes, filter persistence, two palettes, Enter/paste whitespace and safe stored comments passed");
+  console.log("Chromium "+viewport.width+"x"+viewport.height+": responsive create/edit/comment dialogs, complete rounded borders, scrollable form inside rounded shell, no nested editor scrollbars, long text expansion and shrink, clipboard preview/cancel/remove/private save/edit/comment/retry, all sort modes, filter persistence, two palettes, Enter/paste whitespace and safe stored comments passed");
   await page.close();
  }
 }finally{await browser?.close();await new Promise(r=>server.close(r));}

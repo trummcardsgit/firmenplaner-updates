@@ -1,5 +1,10 @@
 # RHTFLOW Changelog
 
+## 2.2.36 – Saubere Ticketeditor-Rahmen (TEST)
+
+- Vollständige Umrandung und gleichmäßig abgerundete Ecken des freistehenden Texteditor-Rahmens. Der bisher vom Dokumenteditor geerbte offene obere Rand ist korrigiert.
+- Das Ticketfenster behält seinen abgerundeten Außenrahmen; der Scrollbereich liegt innerhalb des Formulars. Der Texteditor wächst weiterhin mit seinem Inhalt, alle Eingabefelder und Schaltflächen bleiben erreichbar.
+
 ## 2.2.35 – Screenshots aus der Zwischenablage (TEST)
 
 - PNG/JPG/WebP mit STRG+V oder Cmd+V direkt im Ticketeditor einfügen, Vorschau und Entfernen vor dem Speichern.
