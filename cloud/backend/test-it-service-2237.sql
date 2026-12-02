@@ -6,7 +6,7 @@ alter table public.tp_companies add column if not exists contact2 text not null 
  add column if not exists email2 text not null default '',
  add column if not exists phone2 text not null default '';
 alter policy shared_company_edit on public.tp_companies using (tp_private.enterprise_member()) with check (tp_private.enterprise_member());
-grant update (contact2,email2,phone2) on public.tp_companies to authenticated;
+grant insert (contact2,email2,phone2), update (contact2,email2,phone2) on public.tp_companies to authenticated;
 -- The telephone password is intentionally excluded from the company record, exports and bulk reads.
 create table tp_private.company_phone_secrets (
  company_id uuid primary key references public.tp_companies(id) on delete cascade,
