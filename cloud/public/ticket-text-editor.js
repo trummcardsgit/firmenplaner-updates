@@ -224,10 +224,12 @@ export function mountTicketEditor(root){
   row.after(next);caret(bodyOf(next));sync();
  });
  // Paste text only; pasted HTML and dropped files cannot enter the editor.
- surface.addEventListener("paste",e=>{e.preventDefault();const text=e.clipboardData?.getData("text/plain")||"";if(!text)return;
-  if(typeof doc.execCommand==="function")doc.execCommand("insertText",false,text);
-  else{const sel=restore(),r=sel.getRangeAt(0);r.deleteContents();r.insertNode(doc.createTextNode(text));r.collapse(false);sel.removeAllRanges();sel.addRange(r);}
-  remember();sync();
+ surface.addEventListener("paste",e=>{
+  e.preventDefault();const text=(e.clipboardData?.getData("text/plain")||"").replace(/\r\n?/g,"\n");if(!text)return;
+  // Do not let native HTML insertion collapse whitespace or create untrusted markup.
+  remember();const sel=restore(),r=sel.getRangeAt(0);r.deleteContents();
+  const node=doc.createTextNode(text);r.insertNode(node);r.setStartAfter(node);r.collapse(true);
+  sel.removeAllRanges();sel.addRange(r);remember();sync();
  });
  surface.addEventListener("drop",e=>e.preventDefault());
  sync();

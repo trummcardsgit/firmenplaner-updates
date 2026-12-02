@@ -1,0 +1,129 @@
+import assert from "node:assert/strict";
+import {createServer} from "node:http";
+import {readFileSync} from "node:fs";
+import {resolve,extname,sep} from "node:path";
+import {fileURLToPath} from "node:url";
+import {JSDOM} from "jsdom";
+import {chromium} from "playwright";
+const testBuild=process.env.RHTFLOW_TEST_BUILD==="1",prodBuild=process.env.RHTFLOW_PRODUCTION_BUILD==="1";
+const root=fileURLToPath(new URL(testBuild?"../staging-preview/":"../public/",import.meta.url));
+const release=testBuild||prodBuild?JSON.parse(readFileSync(resolve(root,"release.json"),"utf8")):null;
+const prefix=release?"rht-v"+release.version.replaceAll(".","")+"-":"";
+const html=readFileSync(resolve(root,"index.html"),"utf8");
+const doc=new JSDOM(html).window.document;
+const css=[...doc.querySelectorAll('link[rel="stylesheet"]')].map(e=>'<link rel="stylesheet" href="'+e.getAttribute("href")+'">').join("");
+const fixture='<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'+css+'</head><body class="vice-city-theme"><div id="tp-ticket-subnav"></div><main id="content"></main><script type="module" src="/fixture.js"></script></body></html>';
+const js=`import {createTicketCenter} from "/PREFIXtickets.js";
+import {applySeasonDesign} from "/PREFIXseason-design.js";
+const fixture={tp_tickets:[
+{id:1,title:"Dringend",description:"- [ ] Prüfen",priority:"urgent",created_at:"2026-12-01T08:00:00Z",status:"open",creator_id:"u",company_id:"c",work_category:"IT"},
+{id:2,title:"Niedrig",description:"Beispiel",priority:"low",created_at:"2026-12-02T08:00:00Z",status:"open",creator_id:"u",company_id:"c",work_category:"IT"},
+{id:3,title:"Hoch",description:"Beispiel",priority:"high",created_at:"2026-11-30T08:00:00Z",status:"open",creator_id:"u",company_id:"c",work_category:"Softline"},
+{id:4,title:"Normal",description:"Beispiel",priority:"normal",created_at:"2026-12-01T09:00:00Z",status:"open",creator_id:"u",company_id:"c",work_category:"Sonstiges"}],
+tp_companies:[{id:"c",name:"LGH Hippach"}],tp_members:[{user_id:"u",active:true,display_name:"Test"}],tp_ticket_events:[{id:1,ticket_id:1,kind:"comment",actor_id:"u",created_at:"2026-12-01T10:00:00Z",message:"  Alte Zeile\\n\\n    - [[b]]Eingerückte Liste[[/b]]\\n<img src=x onerror=alert(1)>"}]};
+window.reads=0;window.calls=[];window.errors=[];window.prefs=null;
+const db={from(table){
+ if(table==="tp_ticket_filter_preferences"){let draft;return {select(){return this},eq(){return this},async range(){window.reads++;return {data:window.prefs?[window.prefs]:[]}},upsert(value){draft=value;return this},async single(){window.prefs=structuredClone(draft);return {data:{category:draft.category}}}};}
+ return {select(){return this},eq(){return this},order(){return this},async range(){window.reads++;return {data:structuredClone(fixture[table]||[])}}};
+ },async rpc(fn,args){
+ window.calls.push({fn,args:structuredClone(args)});
+ const row=fixture.tp_tickets.find(t=>String(t.id)===String(args.p_ticket));
+ if(fn==="tp_create_ticket"){fixture.tp_tickets.push({id:5,title:args.p_title,description:args.p_description,company_id:args.p_company,priority:args.p_priority,work_category:args.p_work_category,status:"open",creator_id:"u",created_at:"2026-12-03T08:00:00Z"});return {data:5};}
+ if(fn==="tp_edit_ticket"){Object.assign(row,{title:args.p_title,description:args.p_description,company_id:args.p_company,priority:args.p_priority,work_category:args.p_work_category});return {data:null};}
+ if(fn==="tp_ticket_comment"){fixture.tp_ticket_events.push({id:2,ticket_id:row.id,kind:"comment",actor_id:"u",created_at:"2026-12-02T10:00:00Z",message:args.p_message});return {data:null};}
+ throw Error("Unexpected RPC "+fn);
+ }};
+const center=createTicketCenter({db,userId:()=>"u",isAdmin:()=>false,notice(){},fail:e=>window.errors.push(e.message)});
+const mount=async()=>{document.getElementById("content").innerHTML=center.page();await center.open()};
+window.reopen=async()=>{center.reset();center.setMenuVisible(true);await mount()};
+window.theme=palette=>applySeasonDesign(document,palette?{name:"Browser regression",assets:{},palette}:null,"tickets");
+await mount();window.ready=true;`.replaceAll("PREFIX",prefix);
+const types={".js":"text/javascript",".css":"text/css",".svg":"image/svg+xml",".webp":"image/webp",".png":"image/png",".avif":"image/avif",".woff2":"font/woff2"};
+const server=createServer((req,res)=>{
+ const url=new URL(req.url,"http://localhost");
+ if(url.pathname==="/"){res.writeHead(200,{"content-type":"text/html; charset=utf-8"}).end(fixture);return;}
+ if(url.pathname==="/fixture.js"){res.writeHead(200,{"content-type":"text/javascript; charset=utf-8"}).end(js);return;}
+ const file=resolve(root,"."+url.pathname);
+ if(!file.startsWith(root.endsWith(sep)?root:root+sep)){res.writeHead(404).end();return;}
+ try{res.writeHead(200,{"content-type":types[extname(file)]||"application/octet-stream"}).end(readFileSync(file));}catch{res.writeHead(404).end();}
+});
+await new Promise(r=>server.listen(0,"127.0.0.1",r));
+let browser;
+try{
+ browser=await chromium.launch();
+ for(const viewport of [{width:1440,height:900},{width:820,height:1180},{width:390,height:844}]){
+  const page=await browser.newPage({viewport}),errors=[];page.on("pageerror",e=>errors.push(e.message));
+  await page.goto("http://127.0.0.1:"+server.address().port);await page.waitForFunction(()=>window.ready);
+  const ids=()=>page.locator("[data-ticket-id]").evaluateAll(nodes=>nodes.map(n=>Number(n.dataset.ticketId)));
+  assert.deepEqual(await ids(),[2,4,1,3]);
+  const reads=await page.evaluate(()=>window.reads);
+  for(const [mode,order] of [["oldest",[3,1,4,2]],["priority-high",[1,3,4,2]],["priority-low",[2,4,3,1]],["newest",[2,4,1,3]]]){
+   await page.locator("#tp-ticket-sort").selectOption(mode);assert.deepEqual(await ids(),order);
+  }
+  assert.equal(await page.evaluate(()=>window.reads),reads,"sort must not reload the data");
+  await page.locator("#tp-ticket-sort").selectOption("priority-high");
+  await page.locator('[data-tp-action="save-filter"]').click();await page.waitForFunction(()=>window.prefs?.sort_filter==="priority-high"&&!document.querySelector('[data-tp-action="save-filter"]').disabled);
+  await page.evaluate(()=>window.reopen());assert.equal(await page.locator("#tp-ticket-sort").inputValue(),"priority-high");assert.deepEqual(await ids(),[1,3,4,2]);
+  const card=id=>page.locator('[data-ticket-id="'+id+'"]');
+  const dialog=page.locator("#tp-ticket-dialog");
+  const checkGeometry=async()=>{
+   await dialog.waitFor({state:"visible"});const box=await dialog.boundingBox(),rich=await dialog.locator(".tp-rich-surface").boundingBox();
+   assert.ok(box.width>=Math.min(1100,viewport.width-40),"dialog width "+JSON.stringify(box));
+   assert.ok(box.x>=0&&box.x+box.width<=viewport.width+1&&box.y>=0&&box.y+box.height<=viewport.height+1,"dialog within viewport");
+   assert.ok(rich.width>box.width-100&&rich.height>=220,"editor area "+JSON.stringify(rich));
+   assert.equal(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth+1),true,"dialog horizontal overflow");
+  };
+  await page.locator('[data-tp-action="create"]').click();await checkGeometry();
+  const columns=await dialog.locator(".tp-ticket-form-meta").evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(" ").length);
+  assert.equal(columns,viewport.width<=640?1:2);
+  // Real create form retains title, firm, priority, category, recurring options, editor, staff and attachments.
+  await dialog.locator('[name="title"]').fill("Erstellt im Browser");
+  await dialog.locator('[name="company"]').selectOption("c");
+  await dialog.locator('[name="priority"]').selectOption("high");
+  await dialog.locator('[name="work_category"]').selectOption("IT");
+  await dialog.locator('[name="candidate"]').check();
+  assert.ok(await dialog.locator('[name="attachments"]').count());
+  await dialog.locator('[name="recurring"]').check();assert.ok(await dialog.locator('[name="cycle"]').isEnabled());
+  await dialog.locator('[name="recurring"]').uncheck();assert.equal(await dialog.locator('[name="cycle"]').isEnabled(),false);
+  const caret=async()=>{
+   await page.evaluate(()=>{const body=document.querySelector("#tp-ticket-dialog .tp-rich-body"),surface=body.closest(".tp-rich-surface");surface.focus();const range=document.createRange();range.selectNodeContents(body);range.collapse(false);const selection=getSelection();selection.removeAllRanges();selection.addRange(range);});
+  };
+  await caret();await page.keyboard.insertText("Neue Beschreibung");
+  await dialog.locator('button[type="submit"]').click();await page.waitForFunction(()=>window.calls.some(c=>c.fn==="tp_create_ticket")&&document.querySelector('[data-ticket-id="5"]'));
+  assert.equal(await page.evaluate(()=>window.calls.find(c=>c.fn==="tp_create_ticket").args.p_description),"Neue Beschreibung");
+  // A second palette uses the same dimensions and theme variables.
+  await page.evaluate(()=>window.theme({background:"#0b2433",surface:"#193645",text:"#e9faff",accent:"#80d6e8",secondary:"#accdff"}));
+  await card(1).locator('[data-tp-action="edit-description"]').click();await checkGeometry();
+  assert.equal(await dialog.locator('[name="title"]').inputValue(),"Dringend");
+  assert.equal(await dialog.locator('[name="work_category"]').inputValue(),"IT");
+  await dialog.locator('[name="title"]').fill("Dringend aktualisiert");
+  await dialog.locator('button[type="submit"]').click();await page.waitForFunction(()=>document.querySelector('[data-ticket-id="1"] h3')?.textContent==="Dringend aktualisiert");
+  const old=card(1).locator(".tp-ticket-comment-message");
+  assert.equal(await old.locator(":scope > .tp-rich-line").count(),3);
+  assert.equal(await old.locator("[data-rich-indent]").getAttribute("data-rich-indent"),"    ");
+  assert.ok(await old.locator("[data-rich-indent]").evaluate(n=>parseFloat(getComputedStyle(n).paddingInlineStart)>0));
+  assert.equal(await old.locator("img,script").count(),0);
+  assert.equal(await old.evaluate(n=>getComputedStyle(n).whiteSpace),"pre-wrap");
+  await card(1).locator('[data-tp-action="comment"]').click();await checkGeometry();
+  await caret();
+  await page.keyboard.insertText("Erster Absatz");await page.keyboard.press("Enter");await page.keyboard.press("Enter");await page.keyboard.insertText("    Eingerückt");
+  const saved="Erster Absatz\n\n    Eingerückt";
+  assert.equal(await dialog.locator('[data-rich-value]').inputValue(),saved);
+  // Paste plain text with explicit newlines: no browser HTML, no loss of empty lines.
+  await page.evaluate(()=>{const surface=document.querySelector("#tp-ticket-dialog .tp-rich-surface");const dt=new DataTransfer();dt.setData("text/plain","\n\n    - Aufzählung\n  Ende <script>alert(1)</script>");surface.dispatchEvent(new ClipboardEvent("paste",{clipboardData:dt,bubbles:true,cancelable:true}));});
+  const expected=saved+"\n\n    - Aufzählung\n  Ende <script>alert(1)</script>";
+  assert.equal(await dialog.locator('[data-rich-value]').inputValue(),expected);
+  await dialog.locator('button[type="submit"]').click();await page.waitForFunction(()=>document.querySelectorAll('[data-ticket-id="1"] .tp-ticket-comment-message').length===2);
+  assert.equal(await page.evaluate(()=>window.calls.find(c=>c.fn==="tp_ticket_comment").args.p_message),expected);
+  const latest=card(1).locator(".tp-ticket-comment-message").first();
+  assert.equal(await latest.locator(":scope > *").count(),6);
+  assert.equal(await latest.locator(":scope > .tp-rich-line").nth(0).textContent(),"Erster Absatz");
+  assert.equal(await latest.locator(":scope > .tp-rich-line").nth(1).locator("br").count(),1);
+  assert.equal(await latest.locator("[data-rich-indent]").getAttribute("data-rich-indent"),"    ");
+  assert.equal(await latest.locator("img,script").count(),0);
+  assert.match(await latest.textContent(),/<script>alert\(1\)<\/script>/);
+  assert.deepEqual(await page.evaluate(()=>window.errors),[]);assert.deepEqual(errors,[]);
+  console.log("Chromium "+viewport.width+"x"+viewport.height+": responsive create/edit/comment dialogs, all sort modes, filter persistence, two palettes, Enter/paste whitespace and safe stored comments passed");
+  await page.close();
+ }
+}finally{await browser?.close();await new Promise(r=>server.close(r));}
