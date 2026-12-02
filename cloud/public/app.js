@@ -453,7 +453,7 @@ function solutionResults(){
  return '<div class="panel"><h2>📖 Lösungsdatenbank</h2><p>Hier findest du dokumentierte Problemlösungen aus erledigten Aufgaben und Tickets.</p>'+
  '<div class="toolbar"><input id="search" type="search" aria-label="Lösungen durchsuchen" placeholder="Problem, Fehlermeldung oder Lösungsbegriff suchen …" value="'+esc(state.search)+'"><select id="solution-category-filter" aria-label="Lösungen nach Kategorie filtern">'+workCategoryOptions(state.solutionCategory,true)+'</select></div>'+
  '<p class="counter" style="margin-top:10px">'+filtered.length+' Lösungen gefunden</p></div>'+
- (filtered.length?filtered.map(s=>'<article class="item"><div class="meta"><span class="pill gold">'+esc(s.company_name||"Ohne Firma")+'</span>'+workCategoryBadge(s.work_category)+'<span>'+esc(fmt(s.updated_at))+'</span></div>'+
+ (filtered.length?filtered.map(s=>'<article class="item"><div class="meta"><span class="pill gold">'+esc(s.company_name||"Ohne Firma")+'</span>'+workCategoryBadge(s.work_category)+(s.source_ticket_id!=null?'<span class="pill">Ticket #'+esc(s.source_ticket_id)+'</span>':'')+'<span>'+esc(fmt(s.updated_at))+'</span></div>'+
  '<h3>'+esc(s.problem_title)+'</h3><p class="muted">Erstellt von: '+memberLabel(s.owner_id,state.members?.find(m=>m.user_id===s.owner_id)?.display_name||"Ehemaliger Mitarbeiter")+'</p>'+
  (s.problem_description?'<p><strong>Problembeschreibung:</strong> '+esc(s.problem_description)+'</p>':'')+
  '<div style="border-left:3px solid var(--season-success,#e2af48);padding:12px;background:var(--season-raised,#242630);border-radius:9px"><strong>✔ Lösung</strong><p style="margin:8px 0 0;white-space:pre-wrap">'+esc(s.solution_text)+'</p></div>'+
