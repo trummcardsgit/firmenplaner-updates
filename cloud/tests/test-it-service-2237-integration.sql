@@ -1,7 +1,8 @@
 begin;
 
 -- Rollback-only security and functionality fixture. No push dispatch, no actual file upload.
-insert into auth.users(id) values ('c1b20000-0000-4000-8000-000000000001'),('c1b20000-0000-4000-8000-000000000002'),('c1b20000-0000-4000-8000-000000000003'),('c1b20000-0000-4000-8000-000000000004');
+insert into public.tp_invites(email,invited_by,status) select 'rhtflow-ci-'||i||'@example.invalid',(select user_id from public.tp_members where active limit 1),'pending' from generate_series(1,4) i;
+insert into auth.users(id,email) select ('c1b20000-0000-4000-8000-00000000000'||i)::uuid,'rhtflow-ci-'||i||'@example.invalid' from generate_series(1,4) i;
 insert into public.tp_members(user_id,display_name,active) values
  ('c1b20000-0000-4000-8000-000000000001','CI A',true),('c1b20000-0000-4000-8000-000000000002','CI B',true),('c1b20000-0000-4000-8000-000000000003','CI C',true),('c1b20000-0000-4000-8000-000000000004','CI inactive',false);
 insert into auth.sessions(id,user_id,aal) select ('c1b21000-0000-4000-8000-00000000000'||i)::uuid,('c1b20000-0000-4000-8000-00000000000'||i)::uuid,'aal2'::auth.aal_level from generate_series(1,4) i;
