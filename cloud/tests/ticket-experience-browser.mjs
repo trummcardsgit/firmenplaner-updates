@@ -72,6 +72,12 @@ try{
    assert.ok(box.x>=0&&box.x+box.width<=viewport.width+1&&box.y>=0&&box.y+box.height<=viewport.height+1,"dialog within viewport");
    assert.ok(rich.width>=box.width*.83&&rich.height>=220,"editor area "+JSON.stringify(rich));
    assert.equal(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth+1),true,"dialog horizontal overflow");
+   for(const selector of [".tp-rich-editor[data-ticket-editor]",".tp-rich-surface"]){
+    const geometry=await dialog.locator(selector).evaluate(el=>({overflow:getComputedStyle(el).overflowY,maxHeight:getComputedStyle(el).maxHeight,height:el.clientHeight,scrollHeight:el.scrollHeight}));
+    assert.equal(geometry.overflow,"visible","No inner scrolling: "+selector);
+    assert.equal(geometry.maxHeight,"none","No editor height cap: "+selector);
+    assert.ok(geometry.scrollHeight<=geometry.height+2,"Editor contains all content: "+JSON.stringify(geometry));
+   }
   };
   await page.locator('[data-tp-action="create"]').click();await checkGeometry();
   const columns=await dialog.locator(".tp-ticket-form-meta").evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(" ").length);
@@ -88,9 +94,26 @@ try{
   const caret=async()=>{
    await page.evaluate(()=>{const body=document.querySelector("#tp-ticket-dialog .tp-rich-body"),surface=body.closest(".tp-rich-surface");surface.focus();const range=document.createRange();range.selectNodeContents(body);range.collapse(false);const selection=getSelection();selection.removeAllRanges();selection.addRange(range);});
   };
-  await caret();await page.keyboard.insertText("Neue Beschreibung");
+  await caret();
+  const initialHeight=(await dialog.locator(".tp-rich-surface").boundingBox()).height;
+  const longDescription=["Neue Beschreibung",...Array.from({length:80},(_,i)=>"Arbeitsschritt "+(i+1)+" vollständig sichtbar.")].join("\n");
+  await page.evaluate(value=>{const surface=document.querySelector("#tp-ticket-dialog .tp-rich-surface"),dt=new DataTransfer();dt.setData("text/plain",value);surface.dispatchEvent(new ClipboardEvent("paste",{clipboardData:dt,bubbles:true,cancelable:true}));},longDescription);
+  assert.equal(await dialog.locator('[data-rich-value]').inputValue(),longDescription);
+  await checkGeometry();
+  assert.ok((await dialog.locator(".tp-rich-surface").boundingBox()).height>initialHeight+600,"Text editor must expand instead of scrolling");
+  assert.ok(await dialog.evaluate(el=>el.scrollHeight>el.clientHeight),"Only the entire dialog scrolls for long text");
   await dialog.locator('button[type="submit"]').click();await page.waitForFunction(()=>window.calls.some(c=>c.fn==="tp_create_ticket")&&document.querySelector('[data-ticket-id="5"]'));
-  assert.equal(await page.evaluate(()=>window.calls.find(c=>c.fn==="tp_create_ticket").args.p_description),"Neue Beschreibung");
+  assert.equal(await page.evaluate(()=>window.calls.find(c=>c.fn==="tp_create_ticket").args.p_description),longDescription);
+  await card(5).locator('[data-tp-action="edit-description"]').click();await checkGeometry();
+  assert.ok((await dialog.locator(".tp-rich-surface").boundingBox()).height>initialHeight+600,"Existing long text opens at its full height");
+  assert.equal(await dialog.locator('[data-rich-value]').inputValue(),longDescription);
+  // Remove the long text and verify natural shrinkage, not a stale measured height.
+  await page.evaluate(()=>{const surface=document.querySelector("#tp-ticket-dialog .tp-rich-surface"),range=document.createRange(),selection=getSelection();surface.focus();range.selectNodeContents(surface);selection.removeAllRanges();selection.addRange(range);});
+  await page.keyboard.insertText("Neue Beschreibung");
+  assert.equal(await dialog.locator('[data-rich-value]').inputValue(),"Neue Beschreibung");
+  assert.ok((await dialog.locator(".tp-rich-surface").boundingBox()).height<=initialHeight+4,"Editor shrinks back when text is removed");
+  await checkGeometry();await dialog.locator('button[type="submit"]').click();
+  await page.waitForFunction(()=>!document.querySelector("#tp-ticket-dialog[open]"));
   // A second palette uses the same dimensions and theme variables.
   await page.evaluate(()=>window.theme({background:"#0b2433",surface:"#193645",text:"#e9faff",accent:"#80d6e8",secondary:"#accdff"}));
   await card(1).locator('[data-tp-action="edit-description"]').click();await checkGeometry();
@@ -123,7 +146,7 @@ try{
   assert.equal(await latest.locator("img,script").count(),0);
   assert.match(await latest.textContent(),/<script>alert\(1\)<\/script>/);
   assert.deepEqual(await page.evaluate(()=>window.errors),[]);assert.deepEqual(errors,[]);
-  console.log("Chromium "+viewport.width+"x"+viewport.height+": responsive create/edit/comment dialogs, all sort modes, filter persistence, two palettes, Enter/paste whitespace and safe stored comments passed");
+  console.log("Chromium "+viewport.width+"x"+viewport.height+": responsive create/edit/comment dialogs, no nested scrollbars, long text expansion and shrink, all sort modes, filter persistence, two palettes, Enter/paste whitespace and safe stored comments passed");
   await page.close();
  }
 }finally{await browser?.close();await new Promise(r=>server.close(r));}

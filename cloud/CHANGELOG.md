@@ -1,5 +1,10 @@
 # RHTFLOW Changelog
 
+## 2.2.34 – Ticketeditor ohne innere Scrollleiste (TEST)
+
+- Der Ticketeditor und sein äußerer Editorrahmen wachsen automatisch mit dem Textinhalt. Keine verschachtelten Scrollleisten, kein abgeschnittener Text; bei sehr langen Beschreibungen scrollt nur der gesamte Dialog.
+- Desktop-, Tablet- und Smartphone-Layout sowie bestehende Formatierungsfunktionen bleiben erhalten.
+
 ## 2.2.33 – Ticket Experience (TEST)
 
 - Ticket-Erstellung und -Bearbeitung: breiter responsiver Dialog, zweispaltige Metadaten auf Desktop/Tablet, größerer Texteditor; einspaltig auf kleinen Geräten.
