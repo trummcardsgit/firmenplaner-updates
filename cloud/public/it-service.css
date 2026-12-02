@@ -117,3 +117,19 @@ dialog#tp-device-dialog{
  #tp-device-dialog .tp-device-extra{padding:10px}
  #tp-device-dialog .tp-device-editor-form .tp-ticket-actions button{flex:1 1 110px}
 }
+
+/* Company cards and edit affordance use the current season palette. */
+#content .actions .tp-company-edit{
+ display:inline-flex;align-items:center;justify-content:center;min-width:42px;min-height:42px;padding:8px;
+ color:var(--season-ui-accent,#ff92c8);background:var(--season-ui-raised,#392849);
+ border:1px solid var(--season-ui-accent,#ff92c8);border-radius:9px;
+}
+#content .actions .tp-company-edit:hover,#content .actions .tp-company-edit:focus-visible{
+ background:color-mix(in srgb,var(--season-ui-accent,#ff92c8) 18%,var(--season-ui-raised,#392849));
+}
+#content .actions .tp-company-edit:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+#company-editor{width:min(820px,calc(100vw - 28px));max-width:calc(100vw - 28px)}
+.tp-company-form-contacts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+#company-editor .tp-company-form-contacts fieldset{margin-block:0}
+#company-secret-status{display:block;min-height:1.2em;margin-top:8px}
+@media(max-width:600px){.tp-company-form-contacts{grid-template-columns:minmax(0,1fr)}}

@@ -41,3 +41,8 @@
 - Größere Ticket-, Aufgaben-, Notiz- und Gerätefenster; formatierbare Aufgaben und Notizen.
 - IT-Geräte mit Inventarnummer und Ticketverknüpfungen, kompakte Gerätesymbole und saisonabhängige Ticketaktionen, Kommentarwerkzeuge und Dateianhänge.
 - Die Änderungen am Firmenformular, an Telefonkennwörtern und am Push-Versand bleiben außerhalb dieses Releases.
+
+## 2.2.39 – Produktion
+- Gemeinsame Firmenanlage und -bearbeitung für aktive Mitglieder; Löschen weiterhin nur durch Admins.
+- Zwei Ansprechpartner mit Mail und Telefon, optionales Telefonkennwort im privaten Vault.
+- Saisonfarbener Bearbeiten-Stift; allgemeiner „Neuer Eintrag“-Button auf der Firmenseite entfernt.
