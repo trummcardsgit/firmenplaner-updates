@@ -7,7 +7,7 @@ const devices=[{id:"d1",inventory_number:1000,name:"Lenovo Notebook",serial_numb
 for(const q of ["1000","bc12","Notebook","Firma Z","Lenovo","Mitarbeiter A"])assert.deepEqual(filterDevices(devices,{search:q},companies,members).map(d=>d.id),["d1"]);
 assert.deepEqual(filterDevices(devices,{status:"retired",search:"gen2"},companies,members).map(d=>d.id),["d2"]);
 assert.equal(deviceLabel(devices[0]),"1000 – Lenovo Notebook");
-const doc=new JSDOM("<form>"+devicePickerMarkup()+'<input name="attachments" type="file" multiple></form>').window.document;
+const doc=new JSDOM("<form>"+devicePickerMarkup()+'<label>Dateien<input name="attachments" type="file" multiple></label></form>').window.document;
 const form=doc.querySelector("form");
 mountDevicePicker(form,devices,["d1"]);
 form.querySelector('[data-device-add="d2"]').click();assert.deepEqual(new doc.defaultView.FormData(form).getAll("device_ids"),["d1","d2"]);
