@@ -119,7 +119,7 @@ export function mountTicketClipboard(form,{fail=()=>{},canChange=()=>true,initia
  }
  for(const file of initialFiles)stage(file,isTicketImageName(file.name)&&Object.hasOwn(clipboardTypes,file.type));
  const picker=form.querySelector('[name="attachments"]');
- function addFiles(files){if(disposed||!canChange()||!files.length)return;try{validateAttachments([...items.map(x=>x.file),...files]);for(const file of files)stage(file,isTicketImageName(file.name)&&Object.hasOwn(clipboardTypes,file.type));draw();}catch(err){fail(err);}}
+ function addFiles(files){if(disposed||!canChange()||!files.length)return;if(pending){fail(Error("Bitte laufende Bildprüfung abwarten."));return;}try{validateAttachments([...items.map(x=>x.file),...files]);for(const file of files)stage(file,isTicketImageName(file.name)&&Object.hasOwn(clipboardTypes,file.type));draw();}catch(err){fail(err);}}
  function picked(){addFiles(Array.from(picker.files||[]));picker.value="";}
  picker?.addEventListener("change",picked);
  function drag(e){if(!Array.from(e.dataTransfer?.types||[]).includes("Files"))return;e.preventDefault();e.stopPropagation();if(e.type==="dragover"){e.dataTransfer.dropEffect=canChange()?"copy":"none";panel.classList.toggle("tp-file-drag",canChange());}}

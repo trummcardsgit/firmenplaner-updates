@@ -1,5 +1,16 @@
 # RHTFLOW Changelog
 
+## 2.2.37 – IT-Geräteverwaltung & Ticket-Service (TEST)
+
+- IT-Geräteverwaltung mit automatisch generierten Inventarnummern ab 1000, Suche, Filtern, Status, Zuordnung und vollständiger verknüpfter Tickethistorie.
+- Geräte und Tickets optional mehrfach verknüpfen; Inventarnummern anklickbar und in der Ticketsuche berücksichtigt. Eigener Menüpunkt und Season-Design-Slot.
+- Private Ticket- und Kommentar-Anhänge mit Drag-and-drop, Mehrfachauswahl, Fortschritt, Dateityp/Größe, Vorschau, Download und Entfernen. ZIP und moderne Office-Dateien unterstützt; 10 MB je Datei, 10 Dateien/50 MB je Vorgang.
+- Eigene Kommentare bearbeiten/löschen, Kennzeichnung bearbeiteter Kommentare und interaktive Checklisten mit separater serverseitiger Berechtigung und Konfliktschutz.
+- Ticket-Push nur für initial ausgewählte Mitarbeiter bei Erstellung und Übernahme; keine eigene Übernahme, keine gewöhnlichen Änderungen/Abschluss, keine automatischen Ticket-Aufgabenerinnerungen. Push-Versuch einmalig je Ereignis und Empfänger; bei Zustellfehler verbleibt die In-App-Historie.
+- Firmen: gemeinsame Bearbeitung durch aktive angemeldete Mitarbeiter mit gültiger MFA; zweiter Ansprechpartner, anklickbare Kontaktangaben, separat in Vault verschlüsseltes Telefonkennwort.
+- Visitenkartenvorschau lädt die aktuelle Ausstattung bei Auswahl; Prestige-Symbol und bestehende animierte Grafikdarstellung.
+- Additive TEST-Datenbankmigration und RLS-Prüfungen; vorhandene Tickets, Firmen, Spiel- und Design-Daten bleiben erhalten.
+
 ## 2.2.36 – Saubere Ticketeditor-Rahmen (TEST)
 
 - Vollständige Umrandung und gleichmäßig abgerundete Ecken des freistehenden Texteditor-Rahmens. Der bisher vom Dokumenteditor geerbte offene obere Rand ist korrigiert.
