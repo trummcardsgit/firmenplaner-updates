@@ -1,4 +1,5 @@
 import {startupScreen,preloadSeasonArtwork} from "./startup-screen.js";
+import {validWorkCategory,workCategory,workCategoryOptions,workCategoryBadge,syncEntryCategory,filterSolutions} from "./work-categories.js";
 import {installCompanySearch} from "./company-search.js";
 import {createProfile,profileInfo,memberLabel,createMemberAvatars} from "./profile-avatar.js";
 import {normalizeMenu,applyMenu,createMenuEditor,allowedMenu,bindMenuGroups,resetMenuGroups} from "./menu-preferences.js";
@@ -123,7 +124,7 @@ const adminCenter=createAdminCenter({db,userId:()=>state.user?.id,isAdmin:()=>st
 },resetPassword:async email=>{const {error}=await db.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname});if(error)throw error}});
 const $=id=>document.getElementById(id);
 let inviteFlow=["invite","recovery"].includes(new URLSearchParams(location.hash.slice(1)).get("type"));
-const state={user:null,companies:[],entries:[],view:"dashboard",search:"",filter:"all",isAdmin:false,invites:[],inviteLink:null,solutions:[],pushSubs:[],gameProfile:null,gameEvents:[]};
+const state={user:null,companies:[],entries:[],view:"dashboard",search:"",filter:"all",solutionCategory:"",isAdmin:false,invites:[],inviteLink:null,solutions:[],pushSubs:[],gameProfile:null,gameEvents:[]};
 async function refreshSeason(){
  const request=++seasonRequest;
  try{const {data,error}=await db.rpc("tp_season_branding",{p_revision:seasonRevision});if(request!==seasonRequest)return;if(error)throw error;
@@ -273,7 +274,7 @@ async function load(){
  if(state.user?.id!==loadingUser)return;
  render();memberAvatars.refresh();
 }
-function showApp(user){if(state.user?.id!==user?.id){$("content").replaceChildren();state.view="dashboard";state.search="";state.filter="all";state.isAdmin=false;state.entries=[];state.companies=[];state.solutions=[];state.members=[];state.invites=[];state.inviteLink=null;state.gameProfile=null;state.gameEvents=[];state.ticketAwards=[];ticketAchievementItems=null;state.closedTickets=0;state.pushSubs=[];document.querySelectorAll('[data-view="admin"]').forEach(b=>b.hidden=true);ticketCenter.reset();challengeRequest++;battlePass=null;challengeReady=false;inventory=[];inventoryReady=false;inventoryBusy=false;inventoryCategory="auto";inventorySeason="all";testArt=null;testArtLoaded=false;testArtBusy=false;applyPremiumArt(document,null);applyEquipment(document,[]);adminCenter.reset();seasonAdmin.reset();bpSeasonAdmin.reset();prestigeAdmin.reset();prestigeRequest++;prestigeState={revision:null,icons:{}};resetShowcases();menuEditor.reset();cardViewer.reset();profile.reset();memberAvatars.reset();memberCosmetics.reset();profileRankReady=false;menuRevision++;menuPrefs=normalizeMenu();menuReady=false;resetMenuGroups(document);applyMenu(document,menuPrefs,false,"dashboard");trophyItems=[];trophyError=false;trophyFilter="all";trophyCategory="all";document.getElementById("tp-trophy-popup")?.remove()}state.user=user||null;readTrophyPrefs();$("auth").classList.toggle("hidden",!!user);$("app").classList.toggle("hidden",!user);if(user){profile.render();const initialLoad=load().catch(fail);startupScreen?.waitForView(initialLoad);}else{startupScreen?.clearView();state.companies=[];state.entries=[];state.isAdmin=false;state.invites=[];state.inviteLink=null;state.solutions=[];state.members=[];state.ticketAwards=[];ticketAchievementItems=null;state.closedTickets=0;state.pushSubs=[];state.gameProfile=null;state.gameEvents=[];}}
+function showApp(user){if(state.user?.id!==user?.id){$("content").replaceChildren();state.view="dashboard";state.search="";state.filter="all";state.solutionCategory="";state.isAdmin=false;state.entries=[];state.companies=[];state.solutions=[];state.members=[];state.invites=[];state.inviteLink=null;state.gameProfile=null;state.gameEvents=[];state.ticketAwards=[];ticketAchievementItems=null;state.closedTickets=0;state.pushSubs=[];document.querySelectorAll('[data-view="admin"]').forEach(b=>b.hidden=true);ticketCenter.reset();challengeRequest++;battlePass=null;challengeReady=false;inventory=[];inventoryReady=false;inventoryBusy=false;inventoryCategory="auto";inventorySeason="all";testArt=null;testArtLoaded=false;testArtBusy=false;applyPremiumArt(document,null);applyEquipment(document,[]);adminCenter.reset();seasonAdmin.reset();bpSeasonAdmin.reset();prestigeAdmin.reset();prestigeRequest++;prestigeState={revision:null,icons:{}};resetShowcases();menuEditor.reset();cardViewer.reset();profile.reset();memberAvatars.reset();memberCosmetics.reset();profileRankReady=false;menuRevision++;menuPrefs=normalizeMenu();menuReady=false;resetMenuGroups(document);applyMenu(document,menuPrefs,false,"dashboard");trophyItems=[];trophyError=false;trophyFilter="all";trophyCategory="all";document.getElementById("tp-trophy-popup")?.remove()}state.user=user||null;readTrophyPrefs();$("auth").classList.toggle("hidden",!!user);$("app").classList.toggle("hidden",!user);if(user){profile.render();const initialLoad=load().catch(fail);startupScreen?.waitForView(initialLoad);}else{startupScreen?.clearView();state.companies=[];state.entries=[];state.isAdmin=false;state.invites=[];state.inviteLink=null;state.solutions=[];state.members=[];state.ticketAwards=[];ticketAchievementItems=null;state.closedTickets=0;state.pushSubs=[];state.gameProfile=null;state.gameEvents=[];}}
 async function login(){
  const emailField=$("login-email"),passwordField=$("login-password");
  if(!emailField.reportValidity()||!passwordField.reportValidity())return;
@@ -416,7 +417,7 @@ function nav(view){if(!state.user||(view!=="account"&&!allowedMenu(view,state.is
 bindMenuGroups(document);
 document.querySelectorAll("[data-view]").forEach(b=>b.addEventListener("click",()=>nav(b.dataset.view)));
 function chip(value,extra){return '<span class="pill '+(extra||"")+'">'+esc(value)+"</span>";}
-function row(e){let meta=chip(company(e.company_id),"gold")+chip(e.kind==="note"?"Notiz":"Aufgabe");
+function row(e){let meta=chip(company(e.company_id),"gold")+chip(e.kind==="note"?"Notiz":"Aufgabe")+(e.kind==="task"?workCategoryBadge(e.work_category):"");
 if(e.kind==="task"&&e.project_id)meta+=chip("📁 "+features.projectName(e.project_id),"");
 if(e.kind==="task")meta+=chip(e.status==="done"?"Erledigt":overdue(e)?"Überfällig":"Offen",e.status==="done"?"green":overdue(e)?"red":"");
 if(e.priority==="high")meta+=chip("Dringend","red");
@@ -448,16 +449,15 @@ if(kind==="task"&&state.filter!=="all")data=data.filter(e=>state.filter==="overd
 data.sort((a,b)=>(a.due_at||"9999").localeCompare(b.due_at||"9999"));
 return '<div class="toolbar tp-task-filter-toolbar">'+(kind==="task"?'<select id="task-company-filter" aria-label="Firma auswählen">'+features.optionCompanies(features.taskCompany,"Alle Firmen")+'</select><select id="task-project-filter" aria-label="Projekt auswählen">'+features.projectOptions(features.taskCompany,features.taskProject)+'</select>':'')+'<input id="search" placeholder="Titel, Firma oder Beschreibung suchen" value="'+esc(state.search)+'">'+(kind==="task"?'<select id="status-filter"><option value="all">Alle Status</option><option value="open">Offen</option><option value="done">Erledigt</option><option value="overdue">Überfällig</option></select>':"")+'<span class="counter">'+data.length+" Einträge</span></div>"+list(data);}
 function solutionResults(){
- const term=state.search.toLowerCase().trim();
- const filtered=state.solutions.filter(s=>(s.problem_title+" "+s.problem_description+" "+s.solution_text+" "+s.company_name).toLowerCase().includes(term));
- return '<div class="panel"><h2>📖 Lösungsdatenbank</h2><p>Hier findest du dokumentierte Problemlösungen aus bereits erledigten Aufgaben.</p>'+
- '<input id="search" type="search" aria-label="Lösungen durchsuchen" placeholder="Problem, Fehlermeldung oder Lösungsbegriff suchen …" value="'+esc(state.search)+'">'+
+ const filtered=filterSolutions(state.solutions,state.search,state.solutionCategory);
+ return '<div class="panel"><h2>📖 Lösungsdatenbank</h2><p>Hier findest du dokumentierte Problemlösungen aus erledigten Aufgaben und Tickets.</p>'+
+ '<div class="toolbar"><input id="search" type="search" aria-label="Lösungen durchsuchen" placeholder="Problem, Fehlermeldung oder Lösungsbegriff suchen …" value="'+esc(state.search)+'"><select id="solution-category-filter" aria-label="Lösungen nach Kategorie filtern">'+workCategoryOptions(state.solutionCategory,true)+'</select></div>'+
  '<p class="counter" style="margin-top:10px">'+filtered.length+' Lösungen gefunden</p></div>'+
- (filtered.length?filtered.map(s=>'<article class="item"><div class="meta"><span class="pill gold">'+esc(s.company_name||"Ohne Firma")+'</span><span>'+esc(fmt(s.updated_at))+'</span></div>'+
+ (filtered.length?filtered.map(s=>'<article class="item"><div class="meta"><span class="pill gold">'+esc(s.company_name||"Ohne Firma")+'</span>'+workCategoryBadge(s.work_category)+'<span>'+esc(fmt(s.updated_at))+'</span></div>'+
  '<h3>'+esc(s.problem_title)+'</h3><p class="muted">Erstellt von: '+memberLabel(s.owner_id,state.members?.find(m=>m.user_id===s.owner_id)?.display_name||"Ehemaliger Mitarbeiter")+'</p>'+
  (s.problem_description?'<p><strong>Problembeschreibung:</strong> '+esc(s.problem_description)+'</p>':'')+
  '<div style="border-left:3px solid var(--season-success,#e2af48);padding:12px;background:var(--season-raised,#242630);border-radius:9px"><strong>✔ Lösung</strong><p style="margin:8px 0 0;white-space:pre-wrap">'+esc(s.solution_text)+'</p></div>'+
- solutionDeleteButton(s,state.isAdmin,esc)+'</article>').join(""):'<div class="empty">Noch keine passende Lösung gefunden. Erledige eine Aufgabe und dokumentiere ihre Lösung.</div>');
+ ((state.isAdmin||s.owner_id===state.user?.id)?'<div class="actions"><label>Kategorie ändern<select data-solution-category="'+esc(s.id)+'" aria-label="Kategorie der Lösung ändern">'+workCategoryOptions(workCategory(s.work_category))+'</select></label></div>':'')+solutionDeleteButton(s,state.isAdmin,esc)+'</article>').join(""):'<div class="empty">Noch keine passende Lösung gefunden. Erledige eine Aufgabe und dokumentiere ihre Lösung.</div>');
 }
 function toggleSolutionFields(){
  const enabled=$("solution-save-to-library").checked;
@@ -474,6 +474,7 @@ function openResolution(entry){
  if(!entry)return;
  $("solution-entry-id").value=entry.id;
  $("solution-problem-title").textContent=entry.title;
+ $("solution-problem-category").textContent=workCategory(entry.work_category);
  $("solution-problem-description").textContent=entry.description||"";
  const previousSolution=state.solutions.find(s=>s.source_entry_id===entry.id);
  $("solution-text").value=previousSolution?.solution_text||"";
@@ -523,6 +524,14 @@ if(state.view==="admin"){adminCenter.open();seasonAdmin.open();prestigeAdmin.ope
 applyMenu(document,menuPrefs,state.isAdmin,state.view);
 if($("tp-settings-menu"))$("tp-settings-menu").onclick=()=>{if(menuReady)menuEditor.open(menuPrefs);else {notice("Menüeinstellungen konnten noch nicht geladen werden.");load().catch(fail);}};
 const search=$("search");if(search)search.addEventListener("input",e=>{state.search=e.target.value;const pos=e.target.selectionStart;render();const n=$("search");n?.focus();n?.setSelectionRange(pos,pos);});
+const solutionFilter=$("solution-category-filter");if(solutionFilter)solutionFilter.addEventListener("change",e=>{state.solutionCategory=validWorkCategory(e.target.value)?e.target.value:"";render();});
+for(const select of document.querySelectorAll("[data-solution-category]"))select.addEventListener("change",async()=>{
+ const row=state.solutions.find(s=>s.id===select.dataset.solutionCategory),value=select.value,u=state.user?.id;
+ if(!row||!validWorkCategory(value)||!(state.isAdmin||row.owner_id===u)){select.value=workCategory(row?.work_category);return;}
+ select.disabled=true;
+ try{const {data,error}=await db.from("tp_solutions").update({work_category:value,updated_at:new Date().toISOString()}).eq("id",row.id).select("id");if(error)throw error;if(!data?.length)throw Error("Kategorie konnte nicht geändert werden.");if(state.user?.id===u){await load();notice("Kategorie der Lösung gespeichert.");}}
+ catch(err){if(state.user?.id===u){select.value=workCategory(row.work_category);fail(err);}}finally{select.disabled=false;}
+});
 const filter=$("status-filter");if(filter){filter.value=state.filter;filter.addEventListener("change",e=>{state.filter=e.target.value;render()})}
 const firmFilter=$("task-company-filter");if(firmFilter){firmFilter.value=features.taskCompany;firmFilter.addEventListener("change",e=>{
  features.taskCompany=e.target.value;
@@ -551,6 +560,8 @@ function openEntry(e){
  const x=e||{};
  $("entry-id").value=x.id||"";
  $("entry-kind").value=x.kind||"task";
+ $("entry-category").value=validWorkCategory(x.work_category)?x.work_category:"";
+ syncEntryCategory($("entry-kind").value,$("entry-category-field"),$("entry-category"));
  $("entry-title").value=x.title||"";
  $("entry-description").value=x.description||"";
  $("entry-company").innerHTML=state.companies.map(c=>'<option value="'+c.id+'">'+esc(c.name)+"</option>").join("");
@@ -566,7 +577,7 @@ function openEntry(e){
  $("editor").showModal();
 }
 $(`entry-company`).addEventListener("change",()=>taskProjectSelector.refresh());
-$(`entry-kind`).addEventListener("change",()=>taskProjectSelector.refresh($("entry-project").value));
+$(`entry-kind`).addEventListener("change",()=>{syncEntryCategory($("entry-kind").value,$("entry-category-field"),$("entry-category"));taskProjectSelector.refresh($("entry-project").value);});
 $("new-entry").addEventListener("click",()=>openEntry());
 document.querySelectorAll("[data-close]").forEach(b=>b.addEventListener("click",()=>b.closest("dialog").close()));
 $("content").addEventListener("toggle",event=>{const target=event.target;if(target.id!=="tp-battlepass"||!target.isConnected||!state.user)return;try{localStorage.setItem(bpOpenKey(),String(target.open));}catch{}},true);
@@ -726,7 +737,7 @@ $("solution-form").addEventListener("submit",async event=>{
  finally{submit.disabled=false;}
 });
 $("company-form").addEventListener("submit",async event=>{event.preventDefault();const id=$("company-id").value,values={name:$("company-name").value.trim(),contact:$("company-contact").value.trim(),phone:$("company-phone").value.trim(),email:$("company-email").value.trim()};try{const r=id?await db.from("tp_companies").update(values).eq("id",id).select("id"):await db.from("tp_companies").insert({...values,owner_id:state.user.id}).select("id");if(r.error)throw r.error;if(!r.data?.length)throw new Error("Keine Berechtigung, diese Firma zu ändern.");$("company-editor").close();await load();notice("Firma gespeichert.");}catch(e){fail(e)}});
-$("entry-form").addEventListener("submit",async event=>{event.preventDefault();const lastXpEventId=state.gameEvents[0]?.id||0;const id=$("entry-id").value,kind=$("entry-kind").value,values={owner_id:state.user.id,company_id:$("entry-company").value,title:$("entry-title").value.trim(),description:$("entry-description").value,priority:$("entry-priority").value,status:$("entry-status").value,kind,project_id:kind==="task"?($("entry-project").value||null):null,due_at:kind==="note"?null:iso($("entry-due").value),remind_at:kind==="note"?null:iso($("entry-remind").value),reminder_sent_at:null,updated_at:new Date().toISOString()};if(values.remind_at&&!values.due_at)return notice("Bitte einen Fälligkeitstermin auswählen.");try{const r=id?await db.from("tp_entries").update(values).eq("id",id):await db.from("tp_entries").insert(values);if(r.error)throw r.error;$("editor").close();await load();if(kind==="task"&&values.status==="done")showTaskXp(id||state.gameEvents[0]?.entry_id,lastXpEventId);notice("Eintrag gespeichert.");}catch(e){fail(e)}});
+$("entry-form").addEventListener("submit",async event=>{event.preventDefault();const lastXpEventId=state.gameEvents[0]?.id||0;const id=$("entry-id").value,kind=$("entry-kind").value,values={owner_id:state.user.id,company_id:$("entry-company").value,title:$("entry-title").value.trim(),description:$("entry-description").value,priority:$("entry-priority").value,status:$("entry-status").value,kind,work_category:kind==="task"?$("entry-category").value:null,project_id:kind==="task"?($("entry-project").value||null):null,due_at:kind==="note"?null:iso($("entry-due").value),remind_at:kind==="note"?null:iso($("entry-remind").value),reminder_sent_at:null,updated_at:new Date().toISOString()};if(kind==="task"&&!validWorkCategory(values.work_category))return notice("Bitte eine Kategorie auswählen.");if(values.remind_at&&!values.due_at)return notice("Bitte einen Fälligkeitstermin auswählen.");try{const r=id?await db.from("tp_entries").update(values).eq("id",id):await db.from("tp_entries").insert(values);if(r.error)throw r.error;$("editor").close();await load();if(kind==="task"&&values.status==="done")showTaskXp(id||state.gameEvents[0]?.entry_id,lastXpEventId);notice("Eintrag gespeichert.");}catch(e){fail(e)}});
 window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();installPrompt=e;});
 window.addEventListener("appinstalled",()=>{installPrompt=null;notice("RHTFLOW installiert.");});
 const pushEndpoint=cfg.supabaseUrl+"/functions/v1/tp-background-push";
