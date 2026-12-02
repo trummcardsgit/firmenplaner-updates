@@ -7,6 +7,7 @@
 - Kommentare: Erhalt von Zeilenumbrüchen, Leerzeilen, Absätzen, Einrückungen, Listen und unterstützten Formatierungen. Bestehende gespeicherte Texte bleiben unverändert und werden sicher gerendert.
 - Ticket-Push: Firmenname, Titel und farbige Prioritätskennzeichnung statt sichtbarer Ticketnummer; alle Ticket-Ereignisse und verknüpfte Aufgabenerinnerungen; sichere Weiterleitung zur jeweiligen App-Umgebung.
 - TEST-Datenbank: additive Sortierpräferenz, unveränderte Kommentartexte, bestehende Push-Test-Ratenbegrenzung aus der Repository-Baseline.
+- TEST-Push-Dienst: korrigierte TEST-URL und minütlicher Dispatch bei vorhandener Push-Konfiguration und registrierten Geräten.
 - Deployment: TEST-only. Produktivsystem unverändert.
 
 ## 2.2.32 – Inline-Checklisten (TEST)
