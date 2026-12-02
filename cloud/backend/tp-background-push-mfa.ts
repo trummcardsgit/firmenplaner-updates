@@ -1,6 +1,6 @@
 import { createClient } from "npm:@supabase/supabase-js@2.95.3";
 import * as webpush from "jsr:@negrel/webpush@0.5.0";
-import {loadTicketPush,loadLinkedTicketPush} from "./ticket-push-payload.js";
+import {loadTicketPush,isTicketLinkedTask} from "./ticket-push-payload.js";
 
 const allowedOrigin = "https://trummcardsgit.github.io";
 const appUrl = "https://trummcardsgit.github.io/__APP_PATH__/";
@@ -132,13 +132,9 @@ Deno.serve(async req=>{
       const stats={tasks:tasks?.length||0,delivered:0,failed:0};
       for(const task of tasks||[]){
         try{
-          const linked=await loadLinkedTicketPush(admin,task,appUrl);
-          if(linked){
-            const member=await admin.from("tp_members").select("active").eq("user_id",task.owner_id).maybeSingle();
-            if(member.error)throw member.error;
-            if(!member.data?.active)continue;
-          }
-          const sent=await sendToUser(pushServer,admin,task.owner_id,linked||{
+          // Ticket-linked task reminders are ticket activity, not ordinary personal tasks.
+          if(await isTicketLinkedTask(admin,task))continue;
+          const sent=await sendToUser(pushServer,admin,task.owner_id,{
             title:"RHTFLOW: Erinnerung",body:task.title,tag:"tp-task-"+task.entry_id,
             url:appUrl+"?task="+encodeURIComponent(task.entry_id),
             dueAt:task.due_at
@@ -162,13 +158,11 @@ Deno.serve(async req=>{
       const ticketStats={reminders:reminder.data||0,delivered:0,failed:0};
       for(const item of queue.data||[]){
         try{
-          const member=await admin.from("tp_members").select("active").eq("user_id",item.recipient_id).maybeSingle();
-          if(member.error)throw member.error;
-          const sent=member.data?.active?await sendToUser(pushServer,admin,item.recipient_id,
-            await loadTicketPush(admin,item.ticket_id,appUrl,"tp-ticket-event-"+item.id)
-          ):{sent:0,failed:0,subscribers:0,removed:0,capped:false};
+          const payload=await loadTicketPush(admin,item,appUrl);
+          if(!payload)continue;
+          const sent=await sendToUser(pushServer,admin,item.recipient_id,payload);
           ticketStats.delivered+=sent.sent;ticketStats.failed+=sent.failed;
-          // Keep the in-app notification even when the user has no subscribed device.
+          // Attempt was atomically claimed in SQL. Never retry a partially successful push.
           if(sent.sent>0||sent.subscribers===0||(!sent.capped&&sent.removed===sent.subscribers)){
             const done=await admin.from("tp_ticket_notifications").update({delivered_at:new Date().toISOString(),lease_until:null}).eq("id",item.id);
             if(done.error)throw done.error;

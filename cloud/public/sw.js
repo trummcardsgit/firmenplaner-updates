@@ -63,18 +63,20 @@ self.addEventListener("push",event=>{
  let title=String(payload.title||"RHTFLOW – Erinnerung").slice(0,140);
  let body=String(payload.body||"Du hast eine Aufgabe.").slice(0,300);
  const isLegacyTicket=new URL(url).searchParams.has("ticket")||String(payload.tag||"").startsWith("tp-ticket-");
- if(payload.type==="ticket"&&ticket&&/^\d+$/.test(String(ticket.id))&&typeof ticket.company==="string"&&ticket.company.trim()&&typeof ticket.title==="string"&&ticket.title.trim()&&Object.hasOwn(priorityLabels,ticket.priority)){
-  title=ticket.company.replace(/\s+/gu," ").trim().slice(0,140);
-  body=ticket.title.replace(/\s+/gu," ").trim().slice(0,200)+"\nPriorität: "+priorityLabels[ticket.priority];
+ if(payload.type==="ticket"&&ticket&&/^\d+$/.test(String(ticket.id))&&typeof ticket.company==="string"&&ticket.company.trim()&&typeof ticket.title==="string"&&ticket.title.trim()&&Object.hasOwn(priorityLabels,ticket.priority)&&["created","accepted"].includes(ticket.kind)&&(ticket.kind!=="accepted"||(typeof ticket.actor==="string"&&ticket.actor.trim()))){
+  const oneLine=(value,max)=>value.replace(/\s+/gu," ").trim().slice(0,max);
+  title=ticket.kind==="created"?"Neues Ticket":"Ticket übernommen";
+  body="Firma: "+oneLine(ticket.company,140)+"\nTicket: "+oneLine(ticket.title,200)+(ticket.kind==="accepted"?"\nÜbernommen von: "+oneLine(ticket.actor,160):"")+"\nPriorität: "+priorityLabels[ticket.priority];
   const target=new URL(SCOPE.href);target.searchParams.set("ticket",String(ticket.id));url=target.href;
- }else if(isLegacyTicket){
-  // Old in-flight pushes contain no company/title/priority. Do not expose their legacy #ID.
-  title="RHTFLOW";body="Ticket in RHTFLOW öffnen";
+ }else if(isLegacyTicket||payload.type==="ticket"){
+  // Do not display obsolete ticket pushes from the previous event policy.
+  event.waitUntil(Promise.resolve());return;
  }
  event.waitUntil(self.registration.showNotification(title,{
   body,
   icon:"./icons/icon-192.png",badge:"./icons/icon-192.png",
   tag:CACHE_PREFIX+String(payload.tag||"reminder"),
+  renotify:false,
   timestamp:Date.now(),
   data:{url}
  }));
