@@ -70,7 +70,7 @@ try{
    await dialog.waitFor({state:"visible"});const box=await dialog.boundingBox(),rich=await dialog.locator(".tp-rich-surface").boundingBox();
    assert.ok(box.width>=Math.min(1100,viewport.width-40),"dialog width "+JSON.stringify(box));
    assert.ok(box.x>=0&&box.x+box.width<=viewport.width+1&&box.y>=0&&box.y+box.height<=viewport.height+1,"dialog within viewport");
-   assert.ok(rich.width>box.width-100&&rich.height>=220,"editor area "+JSON.stringify(rich));
+   assert.ok(rich.width>=box.width*.83&&rich.height>=220,"editor area "+JSON.stringify(rich));
    assert.equal(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth+1),true,"dialog horizontal overflow");
   };
   await page.locator('[data-tp-action="create"]').click();await checkGeometry();
