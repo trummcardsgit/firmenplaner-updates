@@ -1,0 +1,33 @@
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {JSDOM} from "jsdom";
+import {workCategories,validWorkCategory,workCategory,workCategoryOptions,workCategoryField,workCategoryBadge,syncEntryCategory,filterSolutions} from "../public/work-categories.js";
+assert.deepEqual([...workCategories],["Softline","IT","Sonstiges"]);
+for(const category of workCategories)assert.ok(validWorkCategory(category));
+for(const invalid of ["","it",null,"other","<script>"])assert.equal(validWorkCategory(invalid),false);
+const dom=new JSDOM(readFileSync(new URL("../public/index.html",import.meta.url),"utf8"));
+const doc=dom.window.document,form=doc.getElementById("entry-form"),field=doc.getElementById("entry-category-field"),select=doc.getElementById("entry-category");
+assert.deepEqual([...select.options].map(x=>x.value),["",...workCategories]);assert.equal(select.value,"");assert.ok(select.required);assert.equal(select.checkValidity(),false);
+for(const k of workCategories){select.value=k;assert.ok(select.checkValidity());}
+syncEntryCategory("note",field,select);assert.ok(field.hidden);assert.ok(select.disabled);assert.equal(select.required,false);assert.equal(select.value,"");
+syncEntryCategory("task",field,select);assert.equal(field.hidden,false);assert.equal(select.disabled,false);assert.ok(select.required);assert.equal(select.checkValidity(),false);
+const ticketDoc=new JSDOM('<form>'+workCategoryField()+'</form>').window.document,ticketSelect=ticketDoc.querySelector("select");
+assert.ok(ticketSelect.required);assert.equal(ticketSelect.value,"");assert.equal(ticketDoc.querySelector("form").checkValidity(),false);
+for(const k of workCategories){ticketSelect.value=k;assert.ok(ticketDoc.querySelector("form").checkValidity());const d=new JSDOM(workCategoryField(k)).window.document;assert.equal(d.querySelector("select").value,k);}
+assert.equal(new JSDOM(workCategoryBadge("<script>")).window.document.querySelector(".tp-work-category").textContent,"Sonstiges");
+const solutions=[{id:1,work_category:"Softline",problem_title:"Auftrag",solution_text:"Drucker anlegen",company_name:"Firma A"},{id:2,work_category:"IT",problem_title:"Netzwerk",solution_text:"Drucker erreichbar",company_name:"Firma B"},{id:3,work_category:"Sonstiges",problem_title:"Andere Aufgabe"},{id:4,problem_title:"Legacy"}];
+const ids=rows=>rows.map(r=>r.id);
+assert.deepEqual(ids(filterSolutions(solutions)),[1,2,3,4]);
+assert.deepEqual(ids(filterSolutions(solutions,"drucker","Softline")),[1]);
+assert.deepEqual(ids(filterSolutions(solutions,"drucker","IT")),[2]);
+assert.deepEqual(ids(filterSolutions(solutions,"Firma B","IT")),[2]);
+assert.deepEqual(ids(filterSolutions(solutions,"drucker","Sonstiges")),[]);
+assert.deepEqual(ids(filterSolutions(solutions,"","Sonstiges")),[3,4]);
+const app=readFileSync(new URL("../public/app.js",import.meta.url),"utf8"),tickets=readFileSync(new URL("../public/tickets.js",import.meta.url),"utf8");
+assert.match(app,/work_category:kind==="task"\?\$\("entry-category"\)\.value:null/);
+assert.match(app,/if\(kind==="task"&&!validWorkCategory\(values.work_category\)\)/);
+assert.match(app,/filterSolutions\(state.solutions,state.search,state.solutionCategory\)/);
+assert.match(app,/id="solution-category-filter"/);
+assert.match(tickets,/if\(!validWorkCategory\(category\)\)/);
+assert.match(tickets,/p_work_category:category/);
+console.log("Work categories: explicit required selection, notes unaffected, task conversion, all solution category/search combinations, task and ticket persistence hooks passed");

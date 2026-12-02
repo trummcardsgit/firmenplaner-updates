@@ -24,7 +24,7 @@ function draft(){
  document.querySelector('[data-tp-action="create"]').click();
  const dialog=document.querySelector("#tp-ticket-dialog"),form=dialog.querySelector("form");
  assert.ok(center.hasOpenDialog());
- form.elements.title.value="Draft title";form.elements.company.value="c";form.elements.priority.value="high";form.querySelector('[name="candidate"]').checked=true;
+ form.elements.title.value="Draft title";form.elements.company.value="c";form.elements.priority.value="high";assert.equal(form.elements.work_category.value,"");assert.equal(form.elements.work_category.required,true);form.elements.work_category.value="IT";form.querySelector('[name="candidate"]').checked=true;
  const editor=form.querySelector(".tp-rich-surface");editor.innerHTML='<div data-rich-row class="tp-rich-check"><input type="checkbox" checked><span class="tp-rich-body"><b>Draft text</b></span></div>';
  const file=new dom.window.File(["attachment"],"draft.txt",{type:"text/plain"}),input=form.querySelector('[name="attachments"]');
  Object.defineProperty(input,"files",{value:[file],configurable:true});
@@ -33,7 +33,7 @@ function draft(){
 function preserved(d){
  assert.equal(document.querySelector("#tp-ticket-dialog"),d.dialog);
  assert.equal(document.querySelector("#tp-ticket-local-form"),d.form);
- assert.ok(center.hasOpenDialog());assert.equal(d.form.elements.title.value,"Draft title");assert.equal(d.form.elements.company.value,"c");assert.equal(d.form.elements.priority.value,"high");
+ assert.ok(center.hasOpenDialog());assert.equal(d.form.elements.title.value,"Draft title");assert.equal(d.form.elements.company.value,"c");assert.equal(d.form.elements.priority.value,"high");assert.equal(d.form.elements.work_category.value,"IT");
  assert.equal(d.form.querySelector('[name="candidate"]').checked,true);assert.equal(d.editor.querySelector("b").textContent,"Draft text");assert.equal(d.editor.querySelector("input").checked,true);
  assert.equal(d.input.files[0],d.file);
 }
@@ -51,6 +51,6 @@ d.form.querySelector("#tp-ticket-cancel").click();
 fixture.tp_tickets.push({id:2,title:"New data",description:"A",status:"open",creator_id:"u",company_id:"c"});
 await center.open();assert.ok(document.querySelector('[data-ticket-id="2"]'));
 d=draft();d.form.dispatchEvent(new dom.window.Event("submit",{bubbles:true,cancelable:true}));await new Promise(r=>setTimeout(r,0));
-assert.equal(calls[0]?.fn,"tp_create_ticket");assert.equal(calls[0]?.args.p_title,"Draft title");assert.match(calls[0]?.args.p_description,/\[\[b\]\]Draft text/);
+assert.equal(calls[0]?.fn,"tp_create_ticket");assert.equal(calls[0]?.args.p_title,"Draft title");assert.equal(calls[0]?.args.p_work_category,"IT");assert.match(calls[0]?.args.p_description,/\[\[b\]\]Draft text/);
 assert.equal(center.hasOpenDialog(),false);
 console.log("Ticket dialogs: global rerender, polling, late read success/error, Escape, draft fields, file input identity, explicit cancellation and submission passed");
