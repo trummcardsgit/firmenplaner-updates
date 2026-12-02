@@ -50,15 +50,15 @@ export const ticketCategories=[["all","All Tickets"],["open","Open Tickets"],["m
 export function createTicketCenter({db,userId,isAdmin,notice,fail,refreshApp,ticketOrder=()=>[],customizeOrder=()=>{}}){
  let data=null,tab="all",firm="",status="open",search="",sort="newest",busy=false,epoch=0,focusId="",polling=false,menuVisible=false,stats={days:"30",company:"",scope:"mine"};
  let preferences=new Map(),prefsReady=false,prefsSaving=false,prefsGeneration=0,restorePending=true;
- let checkSave=null,clipboardDraft=null,attachmentPreview=null;
+ let checkSave=null,clipboardDraft=null,attachmentPreview=null,mediaGeneration=0;
  function clearTicketMedia(){
-  clipboardDraft?.dispose();clipboardDraft=null;
+  mediaGeneration++;clipboardDraft?.dispose();clipboardDraft=null;
   if(attachmentPreview){URL.revokeObjectURL(attachmentPreview);attachmentPreview=null;}
  }
  function trackMedia(d,draft=null){
-  clearTicketMedia();clipboardDraft=draft;
+  clearTicketMedia();clipboardDraft=draft;const generation=mediaGeneration;
   // Also dispose when the dialog is cancelled, closed after save or replaced on sign-out.
-  d.addEventListener("close",()=>{if(clipboardDraft===draft)clearTicketMedia();},{once:true});
+  d.addEventListener("close",()=>{if(mediaGeneration===generation)clearTicketMedia();},{once:true});
  }
  const isChecklistSaving=()=>checkSave!==null;
  const editExpected=t=>({title:t.title,company_id:t.company_id,priority:t.priority,description:t.description,work_category:workCategory(t.work_category)});
@@ -297,7 +297,11 @@ export function createTicketCenter({db,userId,isAdmin,notice,fail,refreshApp,tic
    createdId=r.data;
    if(uid()!==u)return;
    if(createdId===null||createdId===undefined)throw new Error("Ticket-ID fehlt.");
-   const result=files.length?await uploadAttachments(db.storage.from("tp-ticket-attachments"),createdId,u,files,()=>uid()===u):{uploaded:[],failed:[]};
+   let result={uploaded:[],failed:[]};
+   if(files.length){
+    try{result=await uploadAttachments(db.storage.from("tp-ticket-attachments"),createdId,u,files,()=>uid()===u);}
+    catch(err){result.failed=files.map(file=>({file,error:err?.message||String(err)}));}
+   }
    if(uid()!==u)return;
    clearTicketMedia();d?.close();
    if(recurring){tab="my";firm="";status="accepted";search="";restorePending=false;focusId=String(createdId);}
@@ -372,14 +376,16 @@ export function createTicketCenter({db,userId,isAdmin,notice,fail,refreshApp,tic
   const u=uid(),t=data.tickets.find(x=>String(x.id)===String(id));if(!t||!u)return;
   const bucket=db.storage.from("tp-ticket-attachments");
   const listAll=async path=>{const rows=[];for(let offset=0;;offset+=100){const r=await bucket.list(path,{limit:100,offset,sortBy:{column:"name",order:"asc"}});if(r.error)throw r.error;rows.push(...(r.data||[]));if((r.data||[]).length<100)return rows;}};
-  const dirs=await listAll(String(id)),files=[];
-  for(const dir of dirs){if(dir.id)continue;const path=id+"/"+dir.name;for(const f of await listAll(path))if(f.id)files.push({path:path+"/"+f.name,name:f.name.slice(37)})}
+  const files=[];
+  try{const dirs=await listAll(String(id));
+   for(const dir of dirs){if(dir.id)continue;const path=id+"/"+dir.name;for(const f of await listAll(path))if(f.id)files.push({path:path+"/"+f.name,name:f.name.slice(37)})}
+  }catch(err){if(!retryFiles.length)throw err;errors=[...errors,"Dateiliste konnte nicht geladen werden: "+(err?.message||String(err))];}
   if(uid()!==u||!root()||hasOpenDialog())return;
   const d=document.getElementById("tp-ticket-dialog");if(!d)return;d.classList.remove("tp-ticket-dialog-wide");d.oncancel=null;
   const can=canAttach(t,u,isAdmin(),data.candidates);
   d.innerHTML='<h2>Dateianhänge · Ticket #'+esc(id)+'</h2>'+ (errors.length?'<p role="alert">Nicht hochgeladen:</p><ul>'+errors.map(e=>'<li>'+esc(e)+'</li>').join("")+'</ul>':"") + (files.length?files.map((f,i)=>'<p class="tp-attachment-file"><button type="button" data-file-index="'+i+'">↓ '+esc(f.name)+'</button>'+(isTicketImageName(f.name)?'<button type="button" data-image-index="'+i+'">Bild ansehen</button>':"")+'</p>').join(""):'<p>Keine Anhänge vorhanden.</p>')+(can?'<form id="tp-attachment-form">'+attachmentPicker+'<button type="submit" class="primary">Dateien hochladen</button></form>':'<p>Für dieses Ticket können keine weiteren Anhänge hochgeladen werden.</p>')+'<div data-attachment-preview hidden class="tp-attachment-preview"></div><button type="button" id="tp-ticket-cancel">Schließen</button>';
   const form=d.querySelector("form");
-  trackMedia(d,form?mountTicketClipboard(form,{fail,initialFiles:retryFiles,canChange:()=>!busy&&uid()===u&&d.open}):null);
+  trackMedia(d,form&&retryFiles.length?mountTicketClipboard(form,{fail,initialFiles:retryFiles,canChange:()=>!busy&&uid()===u&&d.open}):null);
   const preview=d.querySelector("[data-attachment-preview]");
   let previewRequest=0;
   d.querySelectorAll("[data-image-index]").forEach(b=>b.onclick=async()=>{

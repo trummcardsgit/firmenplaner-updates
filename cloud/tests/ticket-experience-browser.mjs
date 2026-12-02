@@ -21,8 +21,13 @@ const fixture={tp_tickets:[
 {id:3,title:"Hoch",description:"Beispiel",priority:"high",created_at:"2026-11-30T08:00:00Z",status:"open",creator_id:"u",company_id:"c",work_category:"Softline"},
 {id:4,title:"Normal",description:"Beispiel",priority:"normal",created_at:"2026-12-01T09:00:00Z",status:"open",creator_id:"u",company_id:"c",work_category:"Sonstiges"}],
 tp_companies:[{id:"c",name:"LGH Hippach"}],tp_members:[{user_id:"u",active:true,display_name:"Test"}],tp_ticket_events:[{id:1,ticket_id:1,kind:"comment",actor_id:"u",created_at:"2026-12-01T10:00:00Z",message:"  Alte Zeile\\n\\n    - [[b]]Eingerückte Liste[[/b]]\\n<img src=x onerror=alert(1)>"}]};
-window.reads=0;window.calls=[];window.errors=[];window.prefs=null;
-const db={from(table){
+window.reads=0;window.calls=[];window.errors=[];window.prefs=null;window.uploads=[];window.failUploadOnce=false;
+const db={storage:{from(bucket){
+ if(bucket!=="tp-ticket-attachments")throw Error("Wrong image bucket");
+ return {async upload(path,file,opts){if(window.failUploadOnce){window.failUploadOnce=false;return {error:Error("Simulated upload failure")};}window.uploads.push({path,file,opts});return {data:{path}}},
+ async list(path){const prefix=path+"/",children=new Map();for(const f of window.uploads){if(!f.path.startsWith(prefix))continue;const rest=f.path.slice(prefix.length),parts=rest.split("/");children.set(parts[0],{name:parts[0],id:parts.length===1?"mock-file":null});}return {data:[...children.values()]};},
+ async download(path){const match=window.uploads.find(f=>f.path===path);return match?{data:match.file}:{error:Error("Missing mock image")};}};
+ }},from(table){
  if(table==="tp_ticket_filter_preferences"){let draft;return {select(){return this},eq(){return this},async range(){window.reads++;return {data:window.prefs?[window.prefs]:[]}},upsert(value){draft=value;return this},async single(){window.prefs=structuredClone(draft);return {data:{category:draft.category}}}};}
  return {select(){return this},eq(){return this},order(){return this},async range(){window.reads++;return {data:structuredClone(fixture[table]||[])}}};
  },async rpc(fn,args){
@@ -79,6 +84,28 @@ try{
     assert.ok(geometry.scrollHeight<=geometry.height+2,"Editor contains all content: "+JSON.stringify(geometry));
    }
   };
+  const pasteImage=async(type="image/png",valid=true)=>page.evaluate(async({type,valid})=>{
+   const surface=document.querySelector("#tp-ticket-dialog .tp-rich-surface"),canvas=document.createElement("canvas");canvas.width=32;canvas.height=24;const ctx=canvas.getContext("2d");ctx.fillStyle="#ad6234";ctx.fillRect(0,0,32,24);
+   const blob=valid?await new Promise(r=>canvas.toBlob(r,type)):new Blob(["not an image"],{type});
+   const dt=new DataTransfer();dt.items.add(new File([blob],"clipboard-image",{type}));
+   surface.dispatchEvent(new ClipboardEvent("paste",{clipboardData:dt,bubbles:true,cancelable:true}));
+  },{type,valid});
+  const tile=dialog.locator(".tp-clipboard-tile"),preview=dialog.locator(".tp-clipboard-tile img");
+  await page.locator('[data-tp-action="create"]').click();await checkGeometry();
+  await pasteImage();await preview.waitFor({state:"visible"});
+  await page.waitForFunction(()=>document.querySelector(".tp-clipboard-tile img")?.naturalWidth===32);
+  assert.equal(await page.evaluate(()=>window.uploads.length),0,"Pasting does not upload");
+  assert.equal(await dialog.locator('[data-rich-value]').inputValue(),"","No binary or HTML in saved description");
+  const localUrl=await preview.getAttribute("src");assert.match(localUrl,/^blob:/);
+  await tile.getByRole("button",{name:/entfernen/i}).click();assert.equal(await tile.count(),0);
+  assert.equal(await page.evaluate(async url=>{try{await fetch(url);return true;}catch{return false;}},localUrl),false,"Removed preview URL is revoked");
+  await pasteImage("image/png",false);await page.waitForFunction(()=>window.errors.some(e=>e.includes("Bildformat")));
+  assert.equal(await tile.count(),0);await page.evaluate(()=>window.errors=[]);
+  await pasteImage();await preview.waitFor({state:"visible"});
+  const cancelledUrl=await preview.getAttribute("src");
+  await dialog.locator("#tp-ticket-cancel").click();
+  assert.equal(await page.evaluate(()=>window.uploads.length),0);
+  assert.equal(await page.evaluate(async url=>{try{await fetch(url);return true;}catch{return false;}},cancelledUrl),false,"Cancelled image URL is revoked");
   await page.locator('[data-tp-action="create"]').click();await checkGeometry();
   const columns=await dialog.locator(".tp-ticket-form-meta").evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(" ").length);
   assert.equal(columns,viewport.width<=640?1:2);
@@ -99,11 +126,19 @@ try{
   const longDescription=["Neue Beschreibung",...Array.from({length:80},(_,i)=>"Arbeitsschritt "+(i+1)+" vollständig sichtbar.")].join("\n");
   await page.evaluate(value=>{const surface=document.querySelector("#tp-ticket-dialog .tp-rich-surface"),dt=new DataTransfer();dt.setData("text/plain",value);surface.dispatchEvent(new ClipboardEvent("paste",{clipboardData:dt,bubbles:true,cancelable:true}));},longDescription);
   assert.equal(await dialog.locator('[data-rich-value]').inputValue(),longDescription);
+  await pasteImage();await preview.waitFor({state:"visible"});await page.waitForFunction(()=>document.querySelector(".tp-clipboard-tile img")?.naturalWidth===32);
   await checkGeometry();
   assert.ok((await dialog.locator(".tp-rich-surface").boundingBox()).height>initialHeight+600,"Text editor must expand instead of scrolling");
   assert.ok(await dialog.evaluate(el=>el.scrollHeight>el.clientHeight),"Only the entire dialog scrolls for long text");
   await dialog.locator('button[type="submit"]').click();await page.waitForFunction(()=>window.calls.some(c=>c.fn==="tp_create_ticket")&&document.querySelector('[data-ticket-id="5"]'));
   assert.equal(await page.evaluate(()=>window.calls.find(c=>c.fn==="tp_create_ticket").args.p_description),longDescription);
+  assert.equal(await page.evaluate(()=>window.uploads.length),1);
+  assert.match(await page.evaluate(()=>window.uploads[0].path),/^5\/u\/[a-f0-9-]{36}-Screenshot-[a-f0-9-]+\.png$/);
+  assert.equal(await page.evaluate(()=>window.uploads[0].opts.contentType),"image/png");
+  await card(5).locator('[data-tp-action="files"]').click();
+  await dialog.getByRole("button",{name:"Bild ansehen"}).click();
+  await page.waitForFunction(()=>document.querySelector("[data-attachment-preview] img")?.naturalWidth===32);
+  await dialog.locator("#tp-ticket-cancel").click();
   await card(5).locator('[data-tp-action="edit-description"]').click();await checkGeometry();
   assert.ok((await dialog.locator(".tp-rich-surface").boundingBox()).height>initialHeight+600,"Existing long text opens at its full height");
   assert.equal(await dialog.locator('[data-rich-value]').inputValue(),longDescription);
@@ -112,8 +147,17 @@ try{
   await page.keyboard.insertText("Neue Beschreibung");
   assert.equal(await dialog.locator('[data-rich-value]').inputValue(),"Neue Beschreibung");
   assert.ok((await dialog.locator(".tp-rich-surface").boundingBox()).height<=initialHeight+4,"Editor shrinks back when text is removed");
-  await checkGeometry();await dialog.locator('button[type="submit"]').click();
-  await page.waitForFunction(()=>!document.querySelector("#tp-ticket-dialog[open]"));
+  await checkGeometry();
+  await pasteImage("image/jpeg");await preview.waitFor({state:"visible"});await page.waitForFunction(()=>document.querySelector(".tp-clipboard-tile img")?.naturalWidth===32);
+  await page.evaluate(()=>window.failUploadOnce=true);
+  await dialog.locator('button[type="submit"]').click();
+  await dialog.locator("#tp-attachment-form").waitFor({state:"visible"});
+  assert.equal(await tile.count(),1,"Failed image remains staged for retry");
+  assert.equal(await page.evaluate(()=>window.calls.filter(c=>c.fn==="tp_edit_ticket"&&String(c.args.p_ticket)==="5").length),1);
+  await dialog.locator("#tp-attachment-form button[type=submit]").click();
+  await page.waitForFunction(()=>window.uploads.length===2&&document.querySelectorAll("[data-image-index]").length===2);
+  assert.equal(await page.evaluate(()=>window.calls.filter(c=>c.fn==="tp_edit_ticket"&&String(c.args.p_ticket)==="5").length),1,"Retry must not repeat ticket edit");
+  await dialog.locator("#tp-ticket-cancel").click();
   // A second palette uses the same dimensions and theme variables.
   await page.evaluate(()=>window.theme({background:"#0b2433",surface:"#193645",text:"#e9faff",accent:"#80d6e8",secondary:"#accdff"}));
   await card(1).locator('[data-tp-action="edit-description"]').click();await checkGeometry();
@@ -136,8 +180,11 @@ try{
   await page.evaluate(()=>{const surface=document.querySelector("#tp-ticket-dialog .tp-rich-surface");const dt=new DataTransfer();dt.setData("text/plain","\n\n    - Aufzählung\n  Ende <script>alert(1)</script>");surface.dispatchEvent(new ClipboardEvent("paste",{clipboardData:dt,bubbles:true,cancelable:true}));});
   const expected=saved+"\n\n    - Aufzählung\n  Ende <script>alert(1)</script>";
   assert.equal(await dialog.locator('[data-rich-value]').inputValue(),expected);
+  await pasteImage();await preview.waitFor({state:"visible"});await page.waitForFunction(()=>document.querySelector(".tp-clipboard-tile img")?.naturalWidth===32);
   await dialog.locator('button[type="submit"]').click();await page.waitForFunction(()=>document.querySelectorAll('[data-ticket-id="1"] .tp-ticket-comment-message').length===2);
   assert.equal(await page.evaluate(()=>window.calls.find(c=>c.fn==="tp_ticket_comment").args.p_message),expected);
+  assert.equal(await page.evaluate(()=>window.uploads.length),3);
+  assert.match(await page.evaluate(()=>window.uploads[2].path),/^1\/u\//);
   const latest=card(1).locator(".tp-ticket-comment-message").first();
   assert.equal(await latest.locator(":scope > *").count(),6);
   assert.equal(await latest.locator(":scope > .tp-rich-line").nth(0).textContent(),"Erster Absatz");
@@ -146,7 +193,7 @@ try{
   assert.equal(await latest.locator("img,script").count(),0);
   assert.match(await latest.textContent(),/<script>alert\(1\)<\/script>/);
   assert.deepEqual(await page.evaluate(()=>window.errors),[]);assert.deepEqual(errors,[]);
-  console.log("Chromium "+viewport.width+"x"+viewport.height+": responsive create/edit/comment dialogs, no nested scrollbars, long text expansion and shrink, all sort modes, filter persistence, two palettes, Enter/paste whitespace and safe stored comments passed");
+  console.log("Chromium "+viewport.width+"x"+viewport.height+": responsive create/edit/comment dialogs, no nested scrollbars, long text expansion and shrink, clipboard preview/cancel/remove/private save/edit/comment/retry, all sort modes, filter persistence, two palettes, Enter/paste whitespace and safe stored comments passed");
   await page.close();
  }
 }finally{await browser?.close();await new Promise(r=>server.close(r));}
