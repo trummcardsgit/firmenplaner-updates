@@ -3,7 +3,7 @@ import {paletteEditorMarkup,renderThemePreview} from "./season-preview.js";
 import {inspectWebp} from "./bp-art.js";
 import {backgroundKey,backgroundKeys,backgroundPath,prepareSeasonBackground,seasonDisplayAssets,loadSeasonBackgrounds,disposeSeasonBackgrounds,uploadSeasonBackgrounds,removeSeasonBackgrounds} from "./season-backgrounds.js";
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-export const views={dashboard:"Übersicht",career:"Karriere",tickets:"Tickets",statistics:"Statistikcenter",inventory:"Inventar",tasks:"Aufgaben",notes:"Notizen",solutions:"Lösungen",projects:"Projekte",documents:"Word-Dokumente",companies:"Firmen",admin:"Benutzerverwaltung",settings:"Einstellungen"};
+export const views={dashboard:"Übersicht",career:"Karriere",tickets:"Tickets",statistics:"Statistikcenter",inventory:"Inventar",tasks:"Aufgaben",notes:"Notizen",solutions:"Lösungen",projects:"Projekte",documents:"Word-Dokumente",companies:"Firmen",devices:"IT-Geräteverwaltung",admin:"Benutzerverwaltung",settings:"Einstellungen"};
 export const assetLabels={logo:"RHTFLOW-Logo (Login und Seitenleiste)",appIcon:"App-Icon (PWA, Browser, Taskleiste)",background:"Oberflächen-Hintergrund",battlepass:"Battle-Pass-Hintergrund",space:"My Space – Menü-Icon",careercenter:"Karrierecenter – Menü-Icon",...views,settings:"Einstellungen / Verwaltung – Menü-Icon"};
 const isImage=v=>typeof v==="string"&&v.length<=260000&&/^data:image\/webp;base64,[A-Za-z0-9+/]+={0,2}$/.test(v);
 // Keep the established server-side 260,000-character asset and 4 MB package limits.

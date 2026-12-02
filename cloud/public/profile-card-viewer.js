@@ -2,6 +2,7 @@ import {paintAvatarPhoto} from "./avatar-render.js";
 import {callingCardMarkup,equippedRewards,profileFrameLevel,applyFrameArt} from "./bp-inventory.js";
 import {validAvatar} from "./profile-avatar.js";
 import {playerRank} from "./game-progression.js";
+import {rankIconMarkup} from "./prestige-icons.js";
 import {rewardArtwork} from "./bp-art.js";
 const demoId="00000000-0000-4000-8000-000000000042";
 const escape=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -19,7 +20,7 @@ export function normalizeCardDirectory(rows,staging=false){
 }
 const rankLabel=p=>p.title+" · Level "+p.level;
 const equippedName=(r,empty)=>r?.name||empty;
-export function createCardViewer({document,db,userId,staging=false,editAvatar=()=>{},getOwn=()=>null}){
+export function createCardViewer({document,db,userId,staging=false,editAvatar=()=>{},getOwn=()=>null,getPrestigeIcons=()=>({})}){
  const dialog=document.getElementById("tp-card-dialog"),body=document.getElementById("tp-card-dialog-body"),tabs=document.getElementById("tp-card-dialog-tabs");
  const close=document.getElementById("tp-card-close");
  let people=new Map(),mode="own",selected=null,uid=null,epoch=0,avatarCache=new Map(),loading=false,error=false,search="";
@@ -42,7 +43,7 @@ export function createCardViewer({document,db,userId,staging=false,editAvatar=()
   avatar.className="tp-card-large-avatar tp-profile-picture";
   avatar.setAttribute("role","img");avatar.setAttribute("aria-label","Profilbild von "+p.name);
   applyFrameArt(avatar,active);
-  card.prepend(avatar);const level=document.createElement("span");level.className="tp-card-level";level.textContent=rankLabel(p.rank);text.append(level);
+  card.prepend(avatar);const level=document.createElement("span");level.className="tp-card-level";level.innerHTML=rankIconMarkup(p.rank.stage==="master"?"master":p.rank.prestige||"recruit",getPrestigeIcons())+escape(rankLabel(p.rank));text.append(level);
   if(active.showcase){const trophy=document.createElement("span");trophy.className="tp-card-inline-trophy";trophy.innerHTML=rewardArtwork(active.showcase,"tp-card-trophy-art")+escape(active.showcase.name);text.append(trophy);}
   paintAvatar(avatar,p,null);void loadAvatar(p,avatar);
  }
@@ -73,7 +74,7 @@ export function createCardViewer({document,db,userId,staging=false,editAvatar=()
   uid=u;selected=null;search="";mode="own";people=new Map();avatarCache.clear();error=false;dialog.showModal();void refresh();
  }
  tabs.addEventListener("click",ev=>{const b=ev.target.closest("[data-card-tab]");if(!b)return;mode=b.dataset.cardTab==="colleagues"?"colleagues":"own";selected=null;search="";render();});
- body.addEventListener("click",ev=>{const b=ev.target.closest("button");if(!b||!dialog.open||!uid)return;if(b.dataset.cardSelect&&people.has(b.dataset.cardSelect)&&b.dataset.cardSelect!==uid){mode="colleagues";selected=b.dataset.cardSelect;render();return;}
+ body.addEventListener("click",ev=>{const b=ev.target.closest("button");if(!b||!dialog.open||!uid)return;if(b.dataset.cardSelect&&people.has(b.dataset.cardSelect)&&b.dataset.cardSelect!==uid){mode="colleagues";selected=b.dataset.cardSelect;void refresh();return;}
   if(b.dataset.cardAction==="list"){selected=null;render();}
   if(b.dataset.cardAction==="refresh")void refresh();
   if(b.dataset.cardAction==="avatar"&&mode==="own"){reset();editAvatar();}

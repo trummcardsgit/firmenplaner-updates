@@ -1,0 +1,23 @@
+/* Shared theme tokens and responsive asset management. */
+.tp-device-filters,.tp-device-fields,.tp-device-stats,.tp-company-contacts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:12px}
+.tp-device-filters label,.tp-device-fields label{min-width:0;margin:0}
+.tp-device-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px}
+.tp-device-card,.tp-device-history .item{min-width:0;overflow-wrap:anywhere}
+.tp-device-card h3{margin:8px 0}
+.tp-device-card>small{color:var(--season-accent,#ffa7d9);font-weight:750}
+.tp-device-value{white-space:pre-wrap;overflow-wrap:anywhere}
+.tp-device-history{display:grid;gap:12px;margin:12px 0}
+.tp-device-picker{min-width:0;padding:12px;border:1px solid var(--season-border,#675372);border-radius:10px}
+.tp-device-picker [data-device-selected],.tp-device-results,.tp-device-links{display:flex;flex-wrap:wrap;gap:7px;margin:8px 0}
+.tp-device-results{max-height:180px;overflow:auto}
+.tp-device-results button{display:grid;text-align:left;gap:4px;max-width:100%;overflow-wrap:anywhere}
+.tp-device-picker .pill{display:inline-flex;align-items:center;gap:6px;max-width:100%;white-space:normal}
+.tp-device-picker .pill button{padding:3px 7px}
+.tp-company-contact{display:grid;gap:5px;align-content:start;min-width:0;overflow-wrap:anywhere;padding:10px;border:1px solid var(--season-border,#675372);border-radius:9px}
+.tp-company-contact small{color:var(--season-muted,#c3bad0)}
+.tp-company-contact a{color:var(--season-accent,#ffa7d9)}
+#company-editor fieldset{margin:10px 0;min-width:0;border:1px solid var(--season-border,#675372);border-radius:10px}
+#company-editor{max-height:92dvh;overflow:auto}
+.tp-card-level .tp-rank-art{width:32px;height:32px;object-fit:contain}
+.tp-card-full-art .tp-card-large-avatar .tp-avatar-frame-art{object-fit:contain!important;border-radius:0!important}
+@media(max-width:600px){.tp-device-filters,.tp-device-fields{grid-template-columns:1fr}.tp-device-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}

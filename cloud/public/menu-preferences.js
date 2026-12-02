@@ -1,5 +1,5 @@
-export const menuItems=Object.freeze({dashboard:"Übersicht",career:"Karriere",tickets:"Tickets",statistics:"Statistikcenter",inventory:"Inventar",tasks:"Aufgaben",notes:"Notizen",solutions:"Lösungen",projects:"Projekte",documents:"Word-Dokumente",companies:"Firmen",admin:"Benutzerverwaltung",settings:"Einstellungen"});
-export const memberMenu=Object.freeze(['tickets','dashboard','tasks','notes','solutions','projects','companies','career','inventory']);
+export const menuItems=Object.freeze({dashboard:"Übersicht",career:"Karriere",tickets:"Tickets",statistics:"Statistikcenter",inventory:"Inventar",tasks:"Aufgaben",notes:"Notizen",solutions:"Lösungen",projects:"Projekte",documents:"Word-Dokumente",companies:"Firmen",devices:"IT-Geräteverwaltung",admin:"Benutzerverwaltung",settings:"Einstellungen"});
+export const memberMenu=Object.freeze(['tickets','dashboard','tasks','notes','solutions','projects','companies','devices','career','inventory']);
 const defaults=[...memberMenu,...Object.keys(menuItems).filter(k=>!memberMenu.includes(k))];
 export const ticketMenuItems=Object.freeze({all:"All Tickets",open:"Open Tickets",my:"My Tickets"});
 export function normalizeTicketOrder(value){
