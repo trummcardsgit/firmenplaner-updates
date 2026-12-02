@@ -105,7 +105,7 @@ grant execute on function public.tp_add_ticket_comment(bigint,text),public.tp_ed
 
 -- Direct legacy files remain ticket/user/file. New comment files use ticket/user/comment/file.
 -- Each object belongs to exactly one scope, never aliases another stored object.
-create function tp_private.ticket_file_allowed(p_name text,p_delete boolean) returns boolean language plpgsql security definer set search_path='' as $
+create function tp_private.ticket_file_allowed(p_name text,p_delete boolean) returns boolean language plpgsql security definer set search_path='' as $$
 declare f text[]:=storage.foldername(p_name); tid bigint; cid bigint; e public.tp_ticket_events%rowtype;
 begin
  if auth.uid() is null or not tp_private.enterprise_member() or cardinality(f) not in (2,3) or f[1] !~ '^[0-9]{1,18}$' then return false; end if;
@@ -196,19 +196,19 @@ end $$;
 revoke all on function public.tp_set_ticket_devices(bigint,uuid[]) from public,anon,authenticated;
 grant execute on function public.tp_set_ticket_devices(bigint,uuid[]) to authenticated;
 -- Ticket data and device relationships commit together. Old RPC signatures remain available.
-create function public.tp_create_ticket_with_devices(p_company uuid,p_title text,p_description text,p_priority text,p_users uuid[],p_work_category text,p_devices uuid[]) returns bigint language plpgsql security invoker set search_path='' as $
+create function public.tp_create_ticket_with_devices(p_company uuid,p_title text,p_description text,p_priority text,p_users uuid[],p_work_category text,p_devices uuid[]) returns bigint language plpgsql security invoker set search_path='' as $$
 declare tid bigint;
 begin
  tid:=public.tp_create_ticket(p_company,p_title,p_description,p_priority,p_users,p_work_category);
  perform public.tp_set_ticket_devices(tid,p_devices);return tid;
-end $;
-create function public.tp_create_recurring_ticket_with_devices(p_company uuid,p_title text,p_description text,p_priority text,p_cycle text,p_work_category text,p_devices uuid[]) returns bigint language plpgsql security invoker set search_path='' as $
+end $$;
+create function public.tp_create_recurring_ticket_with_devices(p_company uuid,p_title text,p_description text,p_priority text,p_cycle text,p_work_category text,p_devices uuid[]) returns bigint language plpgsql security invoker set search_path='' as $$
 declare tid bigint;
 begin
  tid:=public.tp_create_recurring_ticket(p_company,p_title,p_description,p_priority,p_cycle,p_work_category);
  perform public.tp_set_ticket_devices(tid,p_devices);return tid;
-end $;
-create function public.tp_edit_ticket_with_devices(p_ticket bigint,p_title text,p_company uuid,p_priority text,p_description text,p_expected jsonb,p_work_category text,p_devices uuid[],p_expected_devices uuid[]) returns void language plpgsql security invoker set search_path='' as $
+end $$;
+create function public.tp_edit_ticket_with_devices(p_ticket bigint,p_title text,p_company uuid,p_priority text,p_description text,p_expected jsonb,p_work_category text,p_devices uuid[],p_expected_devices uuid[]) returns void language plpgsql security invoker set search_path='' as $$
 declare actual uuid[]; expected uuid[];
 begin
  perform public.tp_edit_ticket(p_ticket,p_title,p_company,p_priority,p_description,p_expected,p_work_category);
@@ -216,7 +216,7 @@ begin
  select coalesce(array_agg(x order by x),'{}'::uuid[]) into expected from unnest(p_expected_devices) x;
  if actual is distinct from expected then raise exception 'Geräteverknüpfungen wurden inzwischen geändert. Bitte neu laden.'; end if;
  perform public.tp_set_ticket_devices(p_ticket,p_devices);
-end $;
+end $$;
 revoke all on function public.tp_create_ticket_with_devices(uuid,text,text,text,uuid[],text,uuid[]),public.tp_create_recurring_ticket_with_devices(uuid,text,text,text,text,text,uuid[]),public.tp_edit_ticket_with_devices(bigint,text,uuid,text,text,jsonb,text,uuid[],uuid[]) from public,anon,authenticated;
 grant execute on function public.tp_create_ticket_with_devices(uuid,text,text,text,uuid[],text,uuid[]),public.tp_create_recurring_ticket_with_devices(uuid,text,text,text,text,text,uuid[]),public.tp_edit_ticket_with_devices(bigint,text,uuid,text,text,jsonb,text,uuid[],uuid[]) to authenticated;
 
