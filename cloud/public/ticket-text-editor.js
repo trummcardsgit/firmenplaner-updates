@@ -26,14 +26,18 @@ export function setTicketCheckState(value,line,checked){
  parts[index]=match[1]+(checked?"x":" ")+match[3]+match[4];
  return parts.join("");
 }
+// Preserve the original indentation as data (for editing) and render a bounded,
+ // numeric visual offset. Never interpolate arbitrary CSS or HTML from the text.
+function indentColumns(value){return Math.min(40,[...value].reduce((n,c)=>n+(c==="\t"?4:1),0));}
+function indentAttrs(value){return value?' data-rich-indent="'+escape(value)+'" style="--tp-rich-indent:'+indentColumns(value)+'ch"':"";}
 export function ticketTextHtml(value,interactive=false){
  return String(value??"").split(/\r?\n/).map((line,i)=>{
   const check=line.match(checkPattern);
-  if(check)return '<div class="tp-rich-check"><input type="checkbox" aria-label="Checkliste Zeile '+(i+1)+'" '+(check[2].toLowerCase()==="x"?"checked ":"")+(interactive?'data-check-line="'+i+'"':'disabled')+'><span>'+inline(check[4])+'</span></div>';
-  const heading=line.match(/^(#{1,3})\s+(.+)$/);
-  if(heading)return '<div class="tp-rich-heading tp-rich-heading-'+heading[1].length+'">'+inline(heading[2])+'</div>';
+  if(check)return '<div class="tp-rich-check"'+indentAttrs(check[1].match(/^[ \t]*/)[0])+'><input type="checkbox" aria-label="Checkliste Zeile '+(i+1)+'" '+(check[2].toLowerCase()==="x"?"checked ":"")+(interactive?'data-check-line="'+i+'"':'disabled')+'><span>'+inline(check[4])+'</span></div>';
+  const heading=line.match(/^([ \t]*)(#{1,3})[ \t]+(.+)$/);
+  if(heading)return '<div class="tp-rich-heading tp-rich-heading-'+heading[2].length+'"'+indentAttrs(heading[1])+' data-rich-heading="'+heading[2].length+'">'+inline(heading[3])+'</div>';
   const list=line.match(/^(\s*)([-•]|\d+\.)\s+(.*)$/);
-  if(list)return '<div class="tp-rich-list"><span class="tp-rich-bullet">'+escape(list[2]==="-"?"•":list[2])+'</span><span>'+inline(list[3])+'</span></div>';
+  if(list)return '<div class="tp-rich-list"'+indentAttrs(list[1])+' data-rich-list-marker="'+escape(list[2])+'"><span class="tp-rich-bullet">'+escape(list[2]==="-"?"•":list[2])+'</span><span>'+inline(list[3])+'</span></div>';
   return '<div class="tp-rich-line">'+(line?inline(line):"<br>")+'</div>';
  }).join("");
 }
@@ -73,11 +77,26 @@ export function ticketEditorMarkup(name,label,max=20000,value=""){
  return '<div class="tp-rich-editor" data-ticket-editor data-max="'+Number(max)+'"><label id="tp-rich-label-'+escape(name)+'" for="tp-rich-'+escape(name)+'">'+escape(label)+'</label><div class="tp-rich-toolbar" role="group" aria-label="Textformatierung">'+tools.map(([cmd,symbol,title])=>'<button type="button" data-rich-command="'+cmd+'" title="'+title+'" aria-label="'+title+'" class="tp-rich-tool tp-rich-tool-'+cmd+'">'+symbol+'</button>').join("")+'</div><div id="tp-rich-'+escape(name)+'" class="tp-rich-surface" contenteditable="true" role="textbox" aria-multiline="true" aria-labelledby="tp-rich-label-'+escape(name)+'" aria-required="true" tabindex="0" spellcheck="true"></div><input type="hidden" data-rich-value name="'+escape(name)+'" value="'+escape(value)+'"><small>Text markieren und direkt formatieren. Checkliste: Enter erzeugt ein neues Kästchen; Enter bei leerem Kästchen beendet die Liste.</small><small class="tp-rich-error" role="alert" hidden></small></div>';
 }
 const literal=s=>s.replace(/\u00a0/g," ").replace(/\u200b/g,"").replace(/[\\*_\x7e\[\]]/g,m=>"\\"+m);
+const blockTags=new Set(["DIV","P","LI","UL","OL","H1","H2","H3","H4","H5","H6","PRE","BLOCKQUOTE","SECTION","ARTICLE","ADDRESS"]);
+const isBlock=node=>node.nodeType===1&&(node.hasAttribute("data-rich-row")||blockTags.has(node.tagName));
+const ignored=node=>node.nodeType===1&&node.matches("input,[data-rich-marker],script,style,iframe,object,embed,svg,math,template");
+function serializeRuns(nodes,encode=inlineText){
+ const lines=[];let current="",lastBlock=false;
+ const visible=[...nodes].filter(node=>!ignored(node)&&[1,3].includes(node.nodeType));
+ // A solitary BR is the contenteditable placeholder of an empty paragraph.
+ if(visible.length===1&&visible[0].nodeName==="BR")return "";
+ for(const node of visible){
+  const block=isBlock(node),part=encode(node);
+  if(block){if(current!==""||lastBlock){lines.push(current);current="";}current=part;lastBlock=true;}
+  else{if(lastBlock){lines.push(current);current="";lastBlock=false;}current+=part;}
+ }
+ return [...lines,current].join("\n");
+}
 function inlineText(node){
  if(node.nodeType===3)return literal(node.nodeValue||"");
- if(node.nodeType!==1||node.matches("input,[data-rich-marker],script,style,iframe,object"))return "";
- if(node.tagName==="BR")return "";
- const children=[...node.childNodes].map(inlineText).join("");
+ if(node.nodeType!==1||ignored(node))return "";
+ if(node.tagName==="BR")return "\n";
+ const children=serializeRuns(node.childNodes);
  if(!children)return "";
  const style=node.style,tag=node.tagName.toLowerCase();
  const types=[];
@@ -85,7 +104,7 @@ function inlineText(node){
  if(["i","em"].includes(tag)||style.fontStyle==="italic")types.push("i");
  if(tag==="u"||/\bunderline\b/.test(style.textDecoration+" "+style.textDecorationLine))types.push("u");
  if(["s","strike","del"].includes(tag)||/\bline-through\b/.test(style.textDecoration+" "+style.textDecorationLine))types.push("s");
- return types.reduceRight((s,t)=>"[["+t+"]]"+s+"[[/"+t+"]]",children);
+ return children.split("\n").map(line=>line?types.reduceRight((s,t)=>"[["+t+"]]"+s+"[[/"+t+"]]",line):"").join("\n");
 }
 function rowKind(row){
  if(row?.matches(".tp-rich-check"))return "check";
@@ -95,20 +114,23 @@ function rowKind(row){
 }
 const bodyOf=row=>row?.querySelector(":scope > .tp-rich-body")||row;
 function rowText(row,index=0){
- const kind=rowKind(row),body=bodyOf(row),text=inlineText(body);
- if(kind==="check")return "- ["+(row.querySelector("input")?.checked?"x":" ")+"] "+text;
- if(kind==="heading")return "## "+text;
- if(kind==="bullet")return "- "+text;
- if(kind==="number")return (row.querySelector(".tp-rich-bullet")?.textContent.trim()||"1.")+" "+text;
+ const kind=rowKind(row),body=bodyOf(row),text=inlineText(body),indent=row.dataset.richIndent||"";
+ if(kind==="check")return indent+"- ["+(row.querySelector("input")?.checked?"x":" ")+"] "+text;
+ if(kind==="heading")return indent+"#".repeat(Math.max(1,Math.min(3,Number(row.dataset.richHeading)||2)))+" "+text;
+ if(kind==="bullet")return indent+(row.dataset.richListMarker==="•"?"•":"-")+" "+text;
+ if(kind==="number")return indent+(row.querySelector(".tp-rich-bullet")?.textContent.trim()||"1.")+" "+text;
  return text;
 }
 export function serializeTicketEditor(surface){
- return [...surface.childNodes].map((node,i)=>node.nodeType===1?rowText(node,i):inlineText(node)).join("\n");
+ return serializeRuns(surface.childNodes,node=>node.nodeType===1&&node.matches("[data-rich-row]")?rowText(node):inlineText(node));
 }
-function createRow(doc,kind="plain",content=null,checked=false,number=1){
+function createRow(doc,kind="plain",content=null,checked=false,number=1,{indent="",heading=2,marker="-"}={}){
  const row=doc.createElement("div");
- row.className=kind==="check"?"tp-rich-check":kind==="heading"?"tp-rich-heading tp-rich-heading-2":kind==="bullet"||kind==="number"?"tp-rich-list":"tp-rich-line";
+ row.className=kind==="check"?"tp-rich-check":kind==="heading"?"tp-rich-heading tp-rich-heading-"+heading:kind==="bullet"||kind==="number"?"tp-rich-list":"tp-rich-line";
  row.dataset.richRow="";
+ if(kind!=="plain"&&/^[ \t]*$/.test(indent)&&indent){row.dataset.richIndent=indent;row.style.setProperty("--tp-rich-indent",indentColumns(indent)+"ch");}
+ if(kind==="heading")row.dataset.richHeading=String(heading);
+ if(kind==="bullet")row.dataset.richListMarker=marker==="•"?"•":"-";
  if(kind==="check"){
   const input=doc.createElement("input");input.type="checkbox";input.checked=checked;input.setAttribute("contenteditable","false");input.setAttribute("aria-label","Checkliste");input.dataset.richMarker="";row.append(input);
  }else if(kind==="bullet"||kind==="number"){
@@ -123,7 +145,7 @@ function hydrate(surface,value){
   const kind=rowKind(old),content=doc.createDocumentFragment();
   const source=kind==="check"?old.querySelector("span"):kind==="bullet"||kind==="number"?old.lastElementChild:old;
   if(source)while(source.firstChild)content.append(source.firstChild);
-  surface.append(createRow(doc,kind,content,!!old.querySelector("input")?.checked,parseInt(old.querySelector(".tp-rich-bullet")?.textContent)||1));
+  surface.append(createRow(doc,kind,content,!!old.querySelector("input")?.checked,parseInt(old.querySelector(".tp-rich-bullet")?.textContent)||1,{indent:old.dataset.richIndent||"",heading:Math.max(1,Math.min(3,Number(old.dataset.richHeading)||2)),marker:old.dataset.richListMarker||"-"}));
  }
  if(!surface.childNodes.length)surface.append(createRow(doc));
 }
@@ -164,7 +186,7 @@ export function mountTicketEditor(root){
   for(const [i,old] of chosen.entries()){
    const body=bodyOf(old),fragment=doc.createDocumentFragment();
    while(body.firstChild)fragment.append(body.firstChild);
-   const row=createRow(doc,kind===rowKind(old)?"plain":kind,fragment,false,i+1);old.replaceWith(row);last=row;
+   const row=createRow(doc,kind===rowKind(old)?"plain":kind,fragment,false,i+1,{indent:old.dataset.richIndent||""});old.replaceWith(row);last=row;
   }
   if(last)caret(bodyOf(last),true);sync();
  }
@@ -198,7 +220,7 @@ export function mountTicketEditor(root){
   const fragment=tail.extractContents();
   if(!body.textContent&&!body.querySelector("br"))body.append(doc.createElement("br"));
   const nextKind=e.shiftKey?"plain":kind==="heading"?"plain":kind;
-  const next=createRow(doc,nextKind,fragment,false,(parseInt(row.querySelector(".tp-rich-bullet")?.textContent)||0)+1);
+  const next=createRow(doc,nextKind,fragment,false,(parseInt(row.querySelector(".tp-rich-bullet")?.textContent)||0)+1,{indent:row.dataset.richIndent||"",marker:row.dataset.richListMarker||"-"});
   row.after(next);caret(bodyOf(next));sync();
  });
  // Paste text only; pasted HTML and dropped files cannot enter the editor.

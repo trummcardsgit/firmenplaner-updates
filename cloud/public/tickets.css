@@ -279,3 +279,11 @@ dialog.tp-ticket-dialog.tp-ticket-dialog-wide{
  .tp-ticket-dialog-wide .tp-rich-surface{min-height:clamp(220px,38dvh,360px);max-height:56dvh;padding:12px}
  .tp-ticket-dialog-wide .tp-ticket-actions button{flex:1 1 125px}
 }
+
+/* Rich comments retain explicit line breaks, blank paragraphs, spacing and indentation. */
+.tp-ticket-comment-message,.tp-rich-content,.tp-rich-surface{white-space:pre-wrap;tab-size:4;overflow-wrap:anywhere;line-height:1.55}
+.tp-ticket-comment-message .tp-rich-line,.tp-rich-content .tp-rich-line{display:block;min-height:1.55em}
+.tp-rich-content [data-rich-indent],.tp-rich-surface [data-rich-indent]{padding-inline-start:min(var(--tp-rich-indent,0ch),35%);box-sizing:border-box}
+.tp-ticket-comment-message .tp-rich-check,.tp-ticket-comment-message .tp-rich-list{white-space:pre-wrap;min-height:1.55em;margin-block:0}
+.tp-ticket-comment-message .tp-rich-heading{white-space:pre-wrap}
+.tp-ticket-comment-message .tp-rich-check>span,.tp-ticket-comment-message .tp-rich-list>span:last-child{flex:1;min-width:0;white-space:pre-wrap}
