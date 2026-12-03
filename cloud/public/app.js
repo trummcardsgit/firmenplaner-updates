@@ -117,7 +117,7 @@ async function loadMenuPreferences(uid){
  }catch(e){if(state.user?.id===uid&&revision===menuRevision){menuReady=false;console.warn("Menüeinstellungen konnten nicht geladen werden",e);}}
 }
 const ticketCenter=createTicketCenter({db,userId:()=>state.user?.id,isAdmin:()=>state.isAdmin,notice,fail,refreshApp:load,ticketOrder:()=>menuPrefs.ticket_order,customizeOrder:()=>openMenuEditor(true),uploadConfig:cfg,openDevice:id=>{nav("devices");void devices.open(id);}});
-const devices=createDeviceCenter({db,userId:()=>state.user?.id,companies:()=>state.companies,members:()=>state.members,openTicket:id=>{const url=new URL(location.href);url.searchParams.set("ticket",id);history.replaceState(null,"",url);nav("tickets");},notice,fail});
+const devices=createDeviceCenter({db,config:cfg,userId:()=>state.user?.id,isAdmin:()=>state.isAdmin,companies:()=>state.companies,members:()=>state.members,openTicket:id=>{const url=new URL(location.href);url.searchParams.set("ticket",id);history.replaceState(null,"",url);nav("tickets");},notice,fail});
 const adminCenter=createAdminCenter({db,userId:()=>state.user?.id,isAdmin:()=>state.isAdmin,notice,fail,settingsPanel:()=>invitePanel(),cancelInvitation:async row=>{
  const {data:{session}}=await db.auth.getSession();
  if(!session?.access_token)throw new Error("Bitte neu anmelden.");

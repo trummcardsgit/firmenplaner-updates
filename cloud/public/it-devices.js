@@ -1,3 +1,4 @@
+import {deviceAttachmentMarkup,isSmartphonePwa,mountDeviceAttachments} from "./device-attachments.js";
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 export const deviceStatuses=Object.freeze({in_use:"In Verwendung",stock:"Auf Lager",repair:"In Reparatur",defective:"Defekt",retired:"Ausgemustert"});
 const priorities={low:"Niedrig",normal:"Normal",high:"Hoch",urgent:"Dringend"},ticketStatuses={open:"Offen",accepted:"In Bearbeitung",rejected:"Abgelehnt",closed:"Abgeschlossen"};
@@ -32,12 +33,13 @@ export function mountDevicePicker(form,devices,initial=[]){
 export async function fetchAll(db,table,configure=q=>q){
  const list=[];for(let from=0;;from+=500){const r=await configure(db.from(table).select("*")).range(from,from+499);if(r.error)throw r.error;list.push(...(r.data||[]));if((r.data||[]).length<500)return list;}
 }
-export function createDeviceCenter({db,userId,companies,members,openTicket,notice,fail}){
- let rows=[],filters={search:"",firm:"",category:"",status:"",sort:"inventory"},epoch=0,selected=null;
+export function createDeviceCenter({db,config,userId,isAdmin=()=>false,companies,members,openTicket,notice,fail}){
+ let rows=[],filters={search:"",firm:"",category:"",status:"",sort:"inventory"},epoch=0,selected=null,attachmentPanel=null,detailEpoch=0;
+ const disposeAttachments=()=>{attachmentPanel?.dispose();attachmentPanel=null;detailEpoch++;};
  const root=()=>document.getElementById("tp-device-root");
  const page=()=>'<section id="tp-device-root" class="tp-ticket-center"><p role="status">IT-Geräte werden geladen …</p></section>';
  const alive=(u,e,el)=>userId()===u&&epoch===e&&root()===el;
- function reset(){epoch++;rows=[];selected=null;filters={search:"",firm:"",category:"",status:"",sort:"inventory"};}
+ function reset(){disposeAttachments();epoch++;rows=[];selected=null;filters={search:"",firm:"",category:"",status:"",sort:"inventory"};}
  function hasOpenDialog(){return !!root()?.querySelector("dialog[open]");}
  async function open(id=null){
   const u=userId(),el=root(),e=++epoch;if(!u||!el)return;selected=id;
@@ -55,6 +57,7 @@ export function createDeviceCenter({db,userId,companies,members,openTicket,notic
   el.querySelectorAll("[data-device-edit]").forEach(b=>b.onclick=()=>editor(rows.find(d=>d.id===b.dataset.deviceEdit)));
  }
  function editor(d=null){
+  disposeAttachments();
   const dlg=root()?.querySelector("dialog"),u=userId();if(!dlg||!u)return;if(dlg.open)dlg.close();
   const field=(k,label,max,required=false)=>'<label>'+label+'<input name="'+k+'" maxlength="'+max+'" '+(required?'required ':'')+'value="'+esc(d?.[k]||"")+'"></label>';
   dlg.innerHTML='<form class="tp-device-editor-form"><div class="tp-device-dialog-heading"><h2 id="tp-device-dialog-title">'+esc(d?"Gerät #"+d.inventory_number+" bearbeiten":"Neues IT-Gerät")+'</h2><p class="muted">'+(d?"Inventarnummer ist unveränderlich.":"Inventarnummer wird automatisch vergeben.")+'</p></div><div class="tp-device-fields tp-device-required">'+field("name","Gerätename *",200,true)+field("serial_number","Seriennummer *",200,true)+'</div><details class="tp-device-extra" open><summary>Weitere Angaben (optional)</summary><div class="tp-device-fields"><label>Firma<select name="company_id">'+options([["","Keine Firma"],...companies().map(c=>[c.id,c.name])],d?.company_id)+'</select></label>'+field("location","Standort",200)+field("category","Gerätekategorie",100)+field("manufacturer","Hersteller",100)+field("model","Modell",100)+'<label>Mitarbeiter<select name="employee_id">'+options([["","Niemand"],...members().filter(m=>m.active||m.user_id===d?.employee_id).map(m=>[m.user_id,m.display_name])],d?.employee_id)+'</select></label><label>Anschaffungsdatum<input type="date" name="purchased_on" value="'+esc(d?.purchased_on||"")+'"></label><label>Gerätestatus<select name="status">'+options(Object.entries(deviceStatuses),d?.status||"in_use")+'</select></label></div><label class="tp-device-notes">Beschreibung / Notizen<textarea name="notes" rows="3" maxlength="10000">'+esc(d?.notes||"")+'</textarea></label></details><div class="tp-ticket-actions"><button type="button" data-cancel>Abbrechen</button><button type="submit" class="primary">Speichern</button></div></form>';
@@ -70,8 +73,8 @@ export function createDeviceCenter({db,userId,companies,members,openTicket,notic
  }
  async function detail(id){
   const el=root(),d=rows.find(x=>x.id===id),dlg=el?.querySelector("dialog"),u=userId(),e=epoch;if(!d||!dlg||!u)return;
-  selected=id;if(dlg.open)dlg.close();dlg.innerHTML='<h2 id="tp-device-dialog-title">#'+esc(d.inventory_number)+' · '+esc(d.name)+'</h2><p role="status">Tickethistorie wird geladen …</p><button type="button" data-close-detail>Schließen</button>';dlg.querySelector("[data-close-detail]").onclick=()=>dlg.close();dlg.showModal();
-  const current=()=>alive(u,e,el)&&dlg.open&&selected===id;
+  disposeAttachments();const rev=detailEpoch;selected=id;if(dlg.open)dlg.close();dlg.oncancel=null;dlg.innerHTML='<h2 id="tp-device-dialog-title">#'+esc(d.inventory_number)+' · '+esc(d.name)+'</h2><p role="status">Tickethistorie wird geladen …</p><button type="button" data-close-detail>Schließen</button>';dlg.querySelector("[data-close-detail]").onclick=()=>dlg.close();dlg.showModal();
+  const current=()=>alive(u,e,el)&&dlg.open&&selected===id&&detailEpoch===rev;
   try{
    const links=await fetchAll(db,"tp_ticket_devices",q=>q.eq("device_id",id).order("ticket_id"));
    const tickets=[],closed=new Map(),ids=links.map(x=>x.ticket_id);
@@ -83,9 +86,10 @@ export function createDeviceCenter({db,userId,companies,members,openTicket,notic
    tickets.sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at));
    const done=tickets.filter(t=>t.status==="closed").length,open=tickets.filter(t=>["open","accepted"].includes(t.status)).length;
    const facts=[["Seriennummer",d.serial_number],["Firma",company(d,companies())],["Standort",d.location],["Kategorie",d.category],["Hersteller",d.manufacturer],["Modell",d.model],["Mitarbeiter",employee(d,members())],["Anschaffung",day(d.purchased_on)],["Status",deviceStatuses[d.status]],["Notizen",d.notes]];
-   dlg.innerHTML='<div class="tp-ticket-head"><h2 id="tp-device-dialog-title">#'+esc(d.inventory_number)+' · '+esc(d.name)+'</h2><button type="button" data-edit-detail>✎ Bearbeiten</button></div><div class="tp-device-fields">'+facts.map(([k,v])=>'<div><small class="muted">'+esc(k)+'</small><p class="tp-device-value">'+esc(v||"–")+'</p></div>').join("")+'</div><h3>Tickethistorie</h3><div class="tp-device-stats">'+[["Alle Tickets",tickets.length],["Offen / in Bearbeitung",open],["Abgeschlossen",done],["Letztes Ticket",day(tickets[0]?.created_at)]].map(([label,n])=>'<div class="metric"><strong>'+esc(n)+'</strong><span>'+esc(label)+'</span></div>').join("")+'</div><div class="tp-device-history">'+(tickets.map(t=>'<article class="item"><strong>'+esc(companies().find(c=>c.id===t.company_id)?.name||"Unbekannt")+'</strong><h4>'+esc(t.title)+'</h4><p>'+esc(day(t.created_at))+' · '+esc(priorities[t.priority]||t.priority)+' · '+esc(ticketStatuses[t.status]||t.status)+'</p><p>Bearbeiter: '+esc(members().find(m=>m.user_id===t.assignee_id)?.display_name||"–")+' · Abschluss: '+esc(day(closed.get(String(t.id))))+'</p><button type="button" data-open-ticket="'+esc(t.id)+'">Ticket öffnen</button></article>').join("")||'<p>Keine verknüpften Tickets.</p>')+'</div><button type="button" data-close-detail>Schließen</button>';
-   dlg.querySelector("[data-close-detail]").onclick=()=>dlg.close();dlg.querySelector("[data-edit-detail]").onclick=()=>editor(d);
-   dlg.querySelectorAll("[data-open-ticket]").forEach(b=>b.onclick=()=>{dlg.close();openTicket(b.dataset.openTicket);});
+   dlg.innerHTML='<div class="tp-ticket-head"><h2 id="tp-device-dialog-title">#'+esc(d.inventory_number)+' · '+esc(d.name)+'</h2><button type="button" data-edit-detail>✎ Bearbeiten</button></div><div class="tp-device-fields">'+facts.map(([k,v])=>'<div><small class="muted">'+esc(k)+'</small><p class="tp-device-value">'+esc(v||"–")+'</p></div>').join("")+'</div>'+deviceAttachmentMarkup(isSmartphonePwa(dlg.ownerDocument.defaultView))+'<h3>Tickethistorie</h3><div class="tp-device-stats">'+[["Alle Tickets",tickets.length],["Offen / in Bearbeitung",open],["Abgeschlossen",done],["Letztes Ticket",day(tickets[0]?.created_at)]].map(([label,n])=>'<div class="metric"><strong>'+esc(n)+'</strong><span>'+esc(label)+'</span></div>').join("")+'</div><div class="tp-device-history">'+(tickets.map(t=>'<article class="item"><strong>'+esc(companies().find(c=>c.id===t.company_id)?.name||"Unbekannt")+'</strong><h4>'+esc(t.title)+'</h4><p>'+esc(day(t.created_at))+' · '+esc(priorities[t.priority]||t.priority)+' · '+esc(ticketStatuses[t.status]||t.status)+'</p><p>Bearbeiter: '+esc(members().find(m=>m.user_id===t.assignee_id)?.display_name||"–")+' · Abschluss: '+esc(day(closed.get(String(t.id))))+'</p><button type="button" data-open-ticket="'+esc(t.id)+'">Ticket öffnen</button></article>').join("")||'<p>Keine verknüpften Tickets.</p>')+'</div><button type="button" data-close-detail>Schließen</button>';
+   if(db.storage)attachmentPanel=mountDeviceAttachments(dlg.querySelector(".tp-device-attachments"),{db,config,device:id,user:u,admin:isAdmin(),active:current});
+   dlg.querySelector("[data-close-detail]").onclick=()=>{disposeAttachments();dlg.close();};dlg.querySelector("[data-edit-detail]").onclick=()=>editor(d);
+   dlg.querySelectorAll("[data-open-ticket]").forEach(b=>b.onclick=()=>{disposeAttachments();dlg.close();openTicket(b.dataset.openTicket);});
   }catch(err){if(current()){dlg.querySelector('[role="status"]').textContent="Tickethistorie konnte nicht geladen werden.";fail(err);}}
  }
  return {page,open,reset,hasOpenDialog};

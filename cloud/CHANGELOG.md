@@ -1,5 +1,11 @@
 # RHTFLOW Changelog
 
+## 2.2.40 – Geräteanhänge
+
+- In der IT-Geräteverwaltung lassen sich beliebige Dateitypen bis 10 MB je Datei anhängen. Die Schaltflächen folgen der aktiven Season.
+- Die installierte Smartphone-PWA kann direkt ein Foto aufnehmen und es als Geräteanhang vormerken.
+- Eigener privater Speicher für Geräteanhänge. Firmeneditor, vorhandene Anhänge und Push-Konfiguration bleiben unverändert.
+
 ## 2.2.36 – Produktivfreigabe
 
 - Übernahme der geprüften Ticket-Neuerungen aus 2.2.32 bis 2.2.36: direkte Checklisten, größere abgerundete Ticketfenster, Sortierung, Kommentarformatierung, Zwischenablage-Bilder, Ticket-Push mit Firma/Titel/Priorität und korrekter Produktiv-Verlinkung.

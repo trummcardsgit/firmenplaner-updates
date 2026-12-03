@@ -71,7 +71,7 @@
  font-weight:650;line-height:1.3;white-space:normal;overflow-wrap:anywhere;
 }
 .tp-device-card .tp-ticket-actions button:hover:not(:disabled),
-#tp-device-dialog button:not(.primary):hover:not(:disabled){
+#tp-device-dialog button:not(.primary,.tp-device-file-button):hover:not(:disabled){
  border-color:var(--season-ui-accent,#ffa7d9);
  background:color-mix(in srgb,var(--season-ui-accent,#ffa7d9) 15%,var(--season-ui-raised,#493052));
 }
@@ -133,3 +133,17 @@ dialog#tp-device-dialog{
 #company-editor .tp-company-form-contacts fieldset{margin-block:0}
 #company-secret-status{display:block;min-height:1.2em;margin-top:8px}
 @media(max-width:600px){.tp-company-form-contacts{grid-template-columns:minmax(0,1fr)}}
+
+/* Device files follow the currently active Season, including mobile camera actions. */
+#tp-device-dialog .tp-device-attachments{margin-block:18px;padding:14px;border:1px solid var(--season-ui-border,#745484);border-radius:12px;background:var(--season-ui-surface,#271a36);min-width:0}
+#tp-device-dialog .tp-device-attachments h3{margin:0 0 10px}
+#tp-device-dialog .tp-device-attachments form{gap:8px;grid-template-columns:minmax(0,1fr)}
+#tp-device-dialog .tp-device-attachments [hidden]{display:none}
+#tp-device-dialog .tp-device-attachments :is([data-device-file-status],.tp-device-file-list:empty){margin-block:8px}
+#tp-device-dialog .tp-device-attachments [data-device-file-status]:empty{display:none}
+#tp-device-dialog :is(.tp-device-file-actions,.tp-device-file-row){display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}
+#tp-device-dialog .tp-device-file-row{padding:9px 0;border-top:1px solid var(--season-ui-border,#745484)}
+#tp-device-dialog .tp-device-file-row span{flex:1 0 min(220px,100%);color:var(--season-ui-text,#fff);overflow-wrap:anywhere;min-width:0}
+#tp-device-dialog .tp-device-attachments button.tp-device-file-button{justify-self:start;min-height:40px;color:var(--season-ui-accent,#ff9cda);border:1px solid var(--season-ui-accent,#ff9cda);background:var(--season-ui-raised,#603768)}
+@media(hover:hover){#tp-device-dialog .tp-device-attachments button.tp-device-file-button:hover:not(:disabled){background:var(--season-ui-accent,#ff9cda);color:var(--season-ui-background,#170b21)}}
+#tp-device-dialog .tp-device-attachments button.tp-device-file-button:focus-visible{outline:2px solid var(--season-ui-accent,#ff9cda);outline-offset:3px}

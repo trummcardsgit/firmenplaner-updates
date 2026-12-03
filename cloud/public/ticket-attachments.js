@@ -47,11 +47,11 @@ export async function verifyAttachmentContent(file,mime){
  return mime;
 }
 // XHR reports actual per-file transfer progress; tokens are sent only to the configured project.
-export function ticketUploadTransport(db,config){
+export function ticketUploadTransport(db,config,bucketName="tp-ticket-attachments"){
  if(!config?.supabaseUrl||!/^https:\/\/[a-z0-9]+\.supabase\.co$/.test(config.supabaseUrl)||!config.supabasePublishableKey||typeof XMLHttpRequest==="undefined")return null;
  return async(path,file,mime,onProgress)=>{
   const {data,error}=await db.auth.getSession();if(error||!data?.session?.access_token)return {error:Error("Sitzung nicht verfügbar.")};
-  const url=config.supabaseUrl+"/storage/v1/object/tp-ticket-attachments/"+path.split("/").map(encodeURIComponent).join("/");
+  const url=config.supabaseUrl+"/storage/v1/object/"+encodeURIComponent(bucketName)+"/"+path.split("/").map(encodeURIComponent).join("/");
   return new Promise(resolve=>{
    const xhr=new XMLHttpRequest();xhr.open("POST",url);xhr.setRequestHeader("Authorization","Bearer "+data.session.access_token);xhr.setRequestHeader("apikey",config.supabasePublishableKey);xhr.setRequestHeader("x-upsert","false");
    const form=new FormData();form.append("cacheControl","60");form.append("",new Blob([file],{type:mime}),file.name);
@@ -91,10 +91,10 @@ export async function prepareClipboardImage(file,FileClass=File){
  const mime=await verifyTicketImage(file);
  return new FileClass([file],"Screenshot-"+crypto.randomUUID().slice(0,12)+"."+clipboardTypes[mime],{type:mime,lastModified:Date.now()});
 }
-export function mountTicketClipboard(form,{fail=()=>{},canChange=()=>true,initialFiles=[]}={}){
+export function mountTicketClipboard(form,{fail=()=>{},canChange=()=>true,initialFiles=[],validate=validateAttachments,previewFiles=true,hint:hintText=null,onChange=()=>{},removeClass=""}={}){
  const doc=form.ownerDocument,win=doc.defaultView,editor=form.querySelector("[data-ticket-editor]"),surface=editor?.querySelector(".tp-rich-surface");
  const panel=doc.createElement("section");panel.className="tp-clipboard-panel";panel.setAttribute("aria-label","Eingefügte Bilder und Dateien");
- const hint=doc.createElement("small");hint.textContent="Dateien auswählen oder hierher ziehen. Screenshots auch mit STRG + V (Mac: ⌘ + V). Max. 10 MB je Datei, 10 Dateien / 50 MB je Vorgang.";
+ const hint=doc.createElement("small");hint.textContent=hintText||"Dateien auswählen oder hierher ziehen. Screenshots auch mit STRG + V (Mac: ⌘ + V). Max. 10 MB je Datei, 10 Dateien / 50 MB je Vorgang.";
  panel.tabIndex=0;panel.classList.add("tp-file-drop");
  const status=doc.createElement("small");status.setAttribute("role","status");
  const list=doc.createElement("div");list.className="tp-clipboard-grid";
@@ -111,15 +111,16 @@ export function mountTicketClipboard(form,{fail=()=>{},canChange=()=>true,initia
    const tile=doc.createElement("div");tile.className="tp-clipboard-tile";
    if(item.url){const img=doc.createElement("img");img.src=item.url;img.alt="Vorschau: "+item.file.name;img.loading="lazy";tile.append(img);}
    const label=doc.createElement("span");label.textContent=attachmentIcon(item.file.name)+" "+item.file.name+" · "+attachmentSize(item.file.size);tile.append(label);
-   const button=doc.createElement("button");button.type="button";button.textContent="Entfernen";button.setAttribute("aria-label",item.file.name+" entfernen");button.onclick=()=>{if(!canChange()||disposed)return;revoke(item);items=items.filter(x=>x!==item);draw();};tile.append(button);list.append(tile);
+   const button=doc.createElement("button");button.type="button";button.className=removeClass;button.textContent="Entfernen";button.setAttribute("aria-label",item.file.name+" entfernen");button.onclick=()=>{if(!canChange()||disposed)return;revoke(item);items=items.filter(x=>x!==item);draw();};tile.append(button);list.append(tile);
   }
+  onChange();
  }
  function stage(file,preview=false){
   const item={file,url:preview&&typeof win.URL.createObjectURL==="function"?win.URL.createObjectURL(file):null};items.push(item);
  }
  for(const file of initialFiles)stage(file,isTicketImageName(file.name)&&Object.hasOwn(clipboardTypes,file.type));
  const picker=form.querySelector('[name="attachments"]');
- function addFiles(files){if(disposed||!canChange()||!files.length)return;if(pending){fail(Error("Bitte laufende Bildprüfung abwarten."));return;}try{validateAttachments([...items.map(x=>x.file),...files]);for(const file of files)stage(file,isTicketImageName(file.name)&&Object.hasOwn(clipboardTypes,file.type));draw();}catch(err){fail(err);}}
+ function addFiles(files){if(disposed||!canChange()||!files.length)return;if(pending){fail(Error("Bitte laufende Bildprüfung abwarten."));return;}try{validate([...items.map(x=>x.file),...files]);for(const file of files)stage(file,previewFiles&&isTicketImageName(file.name)&&Object.hasOwn(clipboardTypes,file.type));draw();}catch(err){fail(err);}}
  function picked(){addFiles(Array.from(picker.files||[]));picker.value="";}
  picker?.addEventListener("change",picked);
  function drag(e){if(!Array.from(e.dataTransfer?.types||[]).includes("Files"))return;e.preventDefault();e.stopPropagation();if(e.type==="dragover"){e.dataTransfer.dropEffect=canChange()?"copy":"none";panel.classList.toggle("tp-file-drag",canChange());}}
@@ -144,5 +145,5 @@ export function mountTicketClipboard(form,{fail=()=>{},canChange=()=>true,initia
   }
  }
  form.addEventListener("paste",paste,true);
- return {get pending(){return pending>0;},files:()=>items.map(x=>x.file),progress({completed,total,file,ratio}){if(disposed)return;progress.hidden=false;progress.value=total?Math.min(1,(completed+ratio)/total):0;status.textContent="Upload: "+completed+" von "+total+" · "+file+(completed===total?" · Fertig":"");},dispose(){if(disposed)return;disposed=true;form.removeEventListener("paste",paste,true);form.removeEventListener("dragover",drag,true);form.removeEventListener("drop",drop,true);picker?.removeEventListener("change",picked);panel.removeEventListener("dragleave",leave);items.forEach(revoke);items=[];panel.remove();}};
+ return {get pending(){return pending>0;},files:()=>items.map(x=>x.file),addFiles,removeFiles(files){const remove=new Set(files);items=items.filter(x=>{if(!remove.has(x.file))return true;revoke(x);return false;});progress.hidden=true;draw();},progress({completed,total,file,ratio}){if(disposed)return;progress.hidden=false;progress.value=total?Math.min(1,(completed+ratio)/total):0;status.textContent="Upload: "+completed+" von "+total+" · "+file+(completed===total?" · Fertig":"");},dispose(){if(disposed)return;disposed=true;form.removeEventListener("paste",paste,true);form.removeEventListener("dragover",drag,true);form.removeEventListener("drop",drop,true);picker?.removeEventListener("change",picked);panel.removeEventListener("dragleave",leave);items.forEach(revoke);items=[];panel.remove();}};
 }
