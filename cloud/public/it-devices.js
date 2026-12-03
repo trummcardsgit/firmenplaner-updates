@@ -73,7 +73,7 @@ export function createDeviceCenter({db,config,userId,isAdmin=()=>false,companies
  }
  async function detail(id){
   const el=root(),d=rows.find(x=>x.id===id),dlg=el?.querySelector("dialog"),u=userId(),e=epoch;if(!d||!dlg||!u)return;
-  disposeAttachments();const rev=detailEpoch;selected=id;if(dlg.open)dlg.close();dlg.oncancel=null;dlg.innerHTML='<h2 id="tp-device-dialog-title">#'+esc(d.inventory_number)+' · '+esc(d.name)+'</h2><p role="status">Tickethistorie wird geladen …</p><button type="button" data-close-detail>Schließen</button>';dlg.querySelector("[data-close-detail]").onclick=()=>dlg.close();dlg.showModal();
+  disposeAttachments();const rev=detailEpoch;selected=id;if(dlg.open)dlg.close();dlg.oncancel=e=>{if(e.target===dlg)disposeAttachments();};dlg.innerHTML='<h2 id="tp-device-dialog-title">#'+esc(d.inventory_number)+' · '+esc(d.name)+'</h2><p role="status">Tickethistorie wird geladen …</p><button type="button" data-close-detail>Schließen</button>';dlg.querySelector("[data-close-detail]").onclick=()=>dlg.close();dlg.showModal();
   const current=()=>alive(u,e,el)&&dlg.open&&selected===id&&detailEpoch===rev;
   try{
    const links=await fetchAll(db,"tp_ticket_devices",q=>q.eq("device_id",id).order("ticket_id"));

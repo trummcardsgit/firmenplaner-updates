@@ -4,6 +4,7 @@ import {readFile} from "node:fs/promises";
 import {resolve} from "node:path";
 import {chromium,devices} from "playwright";
 const base=resolve("cloud/public");
+const jpg=Buffer.from("/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/2wBDAQkJCQwLDBgNDRgyIRwhMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjL/wAARCAAMABADASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwDIooor2T9dP//Z","base64");
 const boot=`
 import {createDeviceCenter} from '/it-devices.js';
 const device='10e06619-8373-4296-a0e3-1bcb58aaa44c',user='19e06619-8373-4296-a0e3-1bcb58aaa44c',other='20e06619-8373-4296-a0e3-1bcb58aaa44c';
@@ -17,7 +18,7 @@ const db={
     found.map(([p,file])=>({name:p.split('/').at(-1),id:p,metadata:{size:file.size},created_at:new Date().toISOString()}))};},
   async upload(path,file,opts){if(opts.contentType!=='application/octet-stream'||opts.upsert)throw Error('unsafe upload');
    if(window.failOnce&&file.name.endsWith('.zip')){window.failOnce=false;return {error:Error('test failure')}}saved.set(path,file);return {data:{path}}},
-  async download(path){return {data:saved.get(path)}},
+  async download(path){const file=saved.get(path);return {data:file?new Blob([file],{type:"application/octet-stream"}):null}},
   async remove(paths){return {data:paths.map(name=>{saved.delete(name);return {name}})}}
  }}}
 };
@@ -71,6 +72,33 @@ try{
  await desktop.getByText("firmware.bin",{exact:false}).first().waitFor();
  await desktop.getByRole("button",{name:"firmware.bin entfernen",exact:true}).click();
  assert.equal(await desktop.locator(".tp-clipboard-tile").count(),0);
+
+ // Files in a private bucket are served as generic binary, never as public images.
+ assert.equal(await desktop.getByRole("button",{name:"Foto öffnen Kollege.txt"}).count(),0);
+ await desktop.locator('input[name="attachments"]').setInputFiles([
+  {name:"Lagerfoto.jpg",mimeType:"image/jpeg",buffer:jpg},
+  {name:"Datei.jpg",mimeType:"image/jpeg",buffer:Buffer.from("Kein Bild")}
+ ]);
+ await button(desktop,"Anhängen").click();
+ const photo=desktop.getByRole("button",{name:"Foto öffnen Lagerfoto.jpg",exact:true});
+ await photo.waitFor();
+ let downloads=0;
+ desktop.on("download",()=>downloads++);
+ await photo.click();
+ const viewer=desktop.getByRole("dialog",{name:"Foto-Vorschau"});
+ const picture=viewer.getByRole("img",{name:"Lagerfoto.jpg"});
+ await picture.waitFor();
+ assert.equal(await picture.evaluate(img=>img.naturalWidth),16);
+ assert.equal(await picture.evaluate(img=>img.src.startsWith("blob:")),true);
+ assert.equal(downloads,0);
+ await desktop.keyboard.press("Escape");
+ await viewer.waitFor({state:"detached"});
+ assert.equal(await desktop.locator("#tp-device-dialog").evaluate(d=>d.open),true);
+ await desktop.getByRole("button",{name:"Foto öffnen Datei.jpg",exact:true}).click();
+ await viewer.getByText("Für diese Datei ist keine Foto-Vorschau verfügbar.",{exact:false}).waitFor();
+ assert.equal(await viewer.getByRole("img").count(),0);
+ await viewer.getByRole("button",{name:"Schließen",exact:true}).click();
+ await viewer.waitFor({state:"detached"});
  await open(desktop,"/?admin");
  assert.equal(await desktop.getByRole("button",{name:"Löschen Kollege.txt",exact:true}).count(),1);
  const mobile=await browser.newContext({...devices["iPhone 13"],defaultBrowserType:"chromium"});
@@ -85,6 +113,17 @@ try{
  const camera=app.waitForEvent("filechooser");await button(app,"Foto aufnehmen").click();
  await (await camera).setFiles({name:"Kamera.HEIC",mimeType:"image/heic",buffer:Buffer.from("test photo")});
  await button(app,"Anhängen").click();await app.getByRole("button",{name:"Herunterladen Kamera.HEIC",exact:true}).waitFor();
+
+ const jpegCamera=app.waitForEvent("filechooser");
+ await button(app,"Foto aufnehmen").click();
+ await (await jpegCamera).setFiles({name:"Handyfoto.jpg",mimeType:"image/jpeg",buffer:jpg});
+ await button(app,"Anhängen").click();
+ await app.getByRole("button",{name:"Foto öffnen Handyfoto.jpg",exact:true}).click();
+ const mobileViewer=app.getByRole("dialog",{name:"Foto-Vorschau"});
+ await mobileViewer.getByRole("img",{name:"Handyfoto.jpg"}).waitFor();
+ assert.equal(await mobileViewer.evaluate(d=>d.scrollWidth<=d.clientWidth+1),true);
+ await mobileViewer.getByRole("button",{name:"Schließen",exact:true}).click();
+ await mobileViewer.waitFor({state:"detached"});
  const phones=[{userAgent:"Mozilla/5.0 (iPhone) AppleWebKit Mobile",maxTouchPoints:5},
   {userAgent:"Mozilla/5.0 Android 15 Pixel 9 Mobile",maxTouchPoints:5}];
  const nonPhones=[{userAgent:"Mozilla/5.0 Android 15 Tablet",maxTouchPoints:5},
@@ -104,5 +143,5 @@ try{
  }
  assert.equal(await app.locator("#tp-device-dialog").evaluate(d=>d.scrollWidth<=d.clientWidth+1),true);
  assert.equal(await app.evaluate(()=>window.failure),undefined);
- console.log("Geräteanhänge: beliebige Typen, Mehrfachauswahl und Drag-and-drop, Teilfehler/Wiederholung, Download, Löschen/Rechte, Smartphone-PWA-Kamera und Season-Farben geprüft.");
+ console.log("Geräteanhänge: beliebige Typen, Mehrfachauswahl und Drag-and-drop, Teilfehler/Wiederholung, Download, Löschen/Rechte, Smartphone-PWA-Kamera, private Foto-Vorschau am Desktop und Handy und Season-Farben geprüft.");
 }finally{await browser.close();await new Promise(r=>server.close(r));}

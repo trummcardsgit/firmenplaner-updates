@@ -1,5 +1,10 @@
 # RHTFLOW Changelog
 
+## 2.2.41 – Foto-Vorschau für Geräteanhänge
+
+- Gespeicherte Gerätefotos können direkt in RHTFLOW angezeigt werden. Die Downloadfunktion bleibt vorhanden.
+- Die Vorschau verwendet den vorhandenen privaten Speicher. Es werden keine bestehenden Anhänge oder Zugriffsrechte geändert.
+
 ## 2.2.40 – Geräteanhänge
 
 - In der IT-Geräteverwaltung lassen sich beliebige Dateitypen bis 10 MB je Datei anhängen. Die Schaltflächen folgen der aktiven Season.

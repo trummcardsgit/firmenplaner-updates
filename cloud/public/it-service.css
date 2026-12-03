@@ -147,3 +147,9 @@ dialog#tp-device-dialog{
 #tp-device-dialog .tp-device-attachments button.tp-device-file-button{justify-self:start;min-height:40px;color:var(--season-ui-accent,#ff9cda);border:1px solid var(--season-ui-accent,#ff9cda);background:var(--season-ui-raised,#603768)}
 @media(hover:hover){#tp-device-dialog .tp-device-attachments button.tp-device-file-button:hover:not(:disabled){background:var(--season-ui-accent,#ff9cda);color:var(--season-ui-background,#170b21)}}
 #tp-device-dialog .tp-device-attachments button.tp-device-file-button:focus-visible{outline:2px solid var(--season-ui-accent,#ff9cda);outline-offset:3px}
+
+#tp-device-dialog .tp-device-photo-preview{width:min(920px,calc(100vw - 24px));max-width:calc(100vw - 24px);max-height:calc(100dvh - 24px);margin:auto;box-sizing:border-box}
+#tp-device-dialog .tp-device-photo-preview::backdrop{background:var(--season-ui-background-a73,#100919bb)}
+#tp-device-dialog .tp-device-photo-preview h3{margin:0 0 12px;overflow-wrap:anywhere}
+#tp-device-dialog .tp-device-photo-preview img{display:block;width:auto;max-width:100%;max-height:min(67vh,680px);margin:0 auto 12px;object-fit:contain;image-orientation:from-image}
+#tp-device-dialog .tp-device-photo-preview [hidden]{display:none}
