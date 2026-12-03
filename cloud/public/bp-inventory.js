@@ -1,12 +1,15 @@
 import {setAvatarFrame} from "./avatar-render.js";
 import {rewardArtPath,rewardArtwork,artSource,isWinterCallingCard} from "./bp-art.js";
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const slots={banner:"Visitenkarte",title:"Titel",showcase:"Trophäe",frame:"Profilbildrahmen"};
+// Only the Battle Pass label changes. Existing reward kinds and equipped slots stay compatible.
+export const battlePassBadgeLabel="Abzeichen";
+export const battlePassRewardKindLabel=kind=>kind==="Trophäe"?battlePassBadgeLabel:kind;
+const slots={banner:"Visitenkarte",title:"Titel",showcase:battlePassBadgeLabel,frame:"Profilbildrahmen"};
 const rarities={common:"Gewöhnlich",rare:"Selten",epic:"Episch",legendary:"Legendär"};
 const valid=r=>r&&Number.isInteger(r.season_id)&&r.season_id>0&&Number.isInteger(r.level)&&r.level>=1&&r.level<=30&&Object.hasOwn(slots,r.slot);
 const items=rows=>(Array.isArray(rows)?rows:[]).filter(valid);
 export function equippedRewards(rows){return Object.fromEntries(items(rows).filter(r=>r.equipped===true).map(r=>[r.slot,r]));}
-const categories=[["banner","Visitenkarten"],["title","Titel"],["showcase","Trophäen"],["frame","Profilbildrahmen"]];
+const categories=[["banner","Visitenkarten"],["title","Titel"],["showcase",battlePassBadgeLabel],["frame","Profilbildrahmen"]];
 export function normalizeInventoryCategory(category,rows){
  if(categories.some(([key])=>key===category))return category;
  const list=items(rows);return categories.find(([key])=>list.some(r=>r.slot===key))?.[0]||"banner";
@@ -21,7 +24,7 @@ export function inventoryMarkup(rows,ready=true,name="Mein Profil",category="aut
  if(!ready)return '<section class="tp-ticket-panel"><h2>Inventar</h2><p>Belohnungen werden geladen oder sind gerade nicht verfügbar.</p><button type="button" data-inventory-refresh>Aktualisieren</button></section>';
  const list=items(rows),active=equippedRewards(list);
 
- return '<section class="tp-bp tp-inventory"><div class="tp-bp-hero"><small>RHTFLOW · SEASON-KOLLEKTION</small><h2>Mein Inventar</h2><p>'+list.length+' Belohnungen freigeschaltet · '+Object.keys(active).length+' ausgerüstet</p><button type="button" data-inventory-refresh>Aktualisieren</button></div><div class="tp-bp-section"><h3>Deine Visitenkarte</h3>'+callingCardMarkup(name,active)+'<h3>Aktive Ausrüstung</h3>'+(Object.keys(active).length?'<div class="tp-inventory-active">'+Object.entries(active).map(([slot,r])=>'<span><small>'+esc(slots[slot])+'</small><b>'+rewardArtwork(r,"tp-bp-active-art")+esc(r.name)+'</b></span>').join("")+'</div>':'<p>Du hast noch nichts ausgerüstet.</p>')+'</div>'+inventoryRewardsMarkup(list,name,category,season)+'<div class="tp-bp-section"><small>Visitenkarten, Titel und Profilbildrahmen sind für aktive Kollegen sichtbar. Trophäen können als Sammlerstück im eigenen Profil ausgestellt werden. Deine Karriere-XP bleiben unverändert.</small></div></section>';
+ return '<section class="tp-bp tp-inventory"><div class="tp-bp-hero"><small>RHTFLOW · SEASON-KOLLEKTION</small><h2>Mein Inventar</h2><p>'+list.length+' Belohnungen freigeschaltet · '+Object.keys(active).length+' ausgerüstet</p><button type="button" data-inventory-refresh>Aktualisieren</button></div><div class="tp-bp-section"><h3>Deine Visitenkarte</h3>'+callingCardMarkup(name,active)+'<h3>Aktive Ausrüstung</h3>'+(Object.keys(active).length?'<div class="tp-inventory-active">'+Object.entries(active).map(([slot,r])=>'<span><small>'+esc(slots[slot])+'</small><b>'+rewardArtwork(r,"tp-bp-active-art")+esc(r.name)+'</b></span>').join("")+'</div>':'<p>Du hast noch nichts ausgerüstet.</p>')+'</div>'+inventoryRewardsMarkup(list,name,category,season)+'<div class="tp-bp-section"><small>Aktive Kollegen sehen deine ausgerüstete Visitenkarte, deinen Titel, deinen Profilbildrahmen und dein Abzeichen. Deine Karriere-XP bleiben unverändert.</small></div></section>';
 }
 export async function readInventory(db){const {data,error}=await db.rpc("tp_bp_inventory");if(error)throw error;return items(data);}
 export async function equipReward(db,season,level,equip){const {data,error}=await db.rpc("tp_bp_equip",{p_season:season,p_level:level,p_equip:equip});if(error)throw error;return items(data);}
@@ -54,7 +57,7 @@ export function applyEquipment(doc,rows){
   el.dataset.cardArt=String(callingCardArt(banner?.season_id>1?0:banner?.level));const src=customArt(banner);if(src)el.style.setProperty("--card-art",'url("'+src+'")');else el.style.removeProperty("--card-art");el.classList.toggle("tp-winter-card",isWinterCallingCard(src,banner));
   el.dataset.cardFrame=String(frame);
   if(title){const line=doc.createElement("span");line.className="tp-calling-title";line.textContent="["+title.name+"]";name.after(line);}
-  if(active.showcase){const medal=doc.createElement("span");medal.className="tp-equipped-showcase";const src=artSource(active.showcase);if(src){const image=doc.createElement("img");image.className="tp-bp-showcase-art";image.src=src;image.alt="";medal.append(image);}medal.append(doc.createTextNode(active.showcase.name));info.append(medal);}
+  if(active.showcase){const medal=doc.createElement("span");medal.className="tp-equipped-showcase";medal.title=battlePassBadgeLabel+": "+active.showcase.name;const src=artSource(active.showcase);if(src){const image=doc.createElement("img");image.className="tp-bp-showcase-art";image.src=src;image.alt="";medal.append(image);}medal.append(doc.createTextNode(active.showcase.name));info.append(medal);}
 
  }
 }

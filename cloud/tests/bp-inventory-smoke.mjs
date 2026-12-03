@@ -14,6 +14,10 @@ applyEquipment(doc,[]);assert.equal(doc.querySelector("[data-profile-picture]").
 const db={rpc:async(fn,args)=>{assert.equal(fn,"tp_bp_equip");assert.deepEqual(args,{p_season:1,p_level:5,p_equip:true});return {data:changed}}};assert.deepEqual(await equipReward(db,1,5,true),changed);assert.equal(Object.keys(equippedRewards(changed)).length,4);
 assert.equal(normalizeInventoryCategory("effect",rows),"banner");assert.equal(normalizeInventoryCategory("auto",rows),"banner");
 for(const [key,level] of [["frame",5],["title",2],["showcase",1]]){doc.getElementById("tp-inventory-rewards").outerHTML=inventoryRewardsMarkup(rows,"Test",key);assert.equal(doc.querySelectorAll("[data-bp-equip]").length,1);assert.equal(doc.querySelector("[data-bp-equip]").dataset.bpEquip,"1:"+level);}
+assert.equal(doc.querySelector('#tp-inventory-category option[value="showcase"]').textContent,"Abzeichen (1)");
+assert.match(doc.querySelector(".tp-inventory-active").textContent,/Abzeichen/);
+assert.match(doc.querySelector(".tp-bp-reward").textContent,/Abzeichen/);
+assert.doesNotMatch(doc.body.textContent,/Trophäe/);
 assert.match(inventoryRewardsMarkup([],"Test","frame"),/erste Belohnung/);
 assert.equal(Object.keys(equippedRewards([{...rows[0],slot:"emblem"}])).length,0);
 const preview=new JSDOM(callingCardMarkup("Test <img>",{banner:rows[4],title:rows[1]})).window.document;assert.equal(preview.querySelector(".tp-calling-card").dataset.cardArt,"30");assert.equal(preview.querySelector(".tp-calling-text strong").textContent,"Test <img>");assert.equal(preview.querySelectorAll("img").length,0);

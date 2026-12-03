@@ -1,5 +1,5 @@
 import {paintAvatarPhoto} from "./avatar-render.js";
-import {callingCardMarkup,equippedRewards,profileFrameLevel,applyFrameArt} from "./bp-inventory.js";
+import {callingCardMarkup,equippedRewards,profileFrameLevel,applyFrameArt,battlePassBadgeLabel} from "./bp-inventory.js";
 import {validAvatar} from "./profile-avatar.js";
 import {playerRank} from "./game-progression.js";
 import {rewardArtwork} from "./bp-art.js";
@@ -37,13 +37,13 @@ export function createCardViewer({document,db,userId,staging=false,editAvatar=()
  }
  function detail(p){
   const active=p.active;
-  body.innerHTML='<div class="tp-card-view-heading"><div><small>'+(p.demo?'TEST · SIMULIERTER MITARBEITER':p.id===uid?'DEIN PROFIL':'MITARBEITERPROFIL')+'</small><h3>'+escape(p.name)+'</h3></div>'+(mode==="colleagues"?'<button type="button" class="subtle" data-card-action="list">‹ Alle Mitarbeiter</button>':'')+'</div><div class="tp-card-full-art">'+callingCardMarkup(p.name,active)+'</div><div class="tp-card-equipment"><div><small>Visitenkarte</small><strong>'+escape(equippedName(active.banner,"Standard"))+'</strong></div><div><small>Titel</small><strong>'+escape(equippedName(active.title,"Kein Titel ausgerüstet"))+'</strong></div><div><small>Profilbildrahmen</small><strong>'+escape(equippedName(active.frame,"Standardrahmen"))+'</strong></div><div><small>Karriere</small><strong>'+escape(rankLabel(p.rank))+'</strong></div><div><small>Ausgestellte Trophäe</small><strong>'+(active.showcase?rewardArtwork(active.showcase,"tp-card-trophy-art")+escape(active.showcase.name):"Keine Trophäe ausgerüstet")+'</strong></div><div><small>Profilbild</small><strong>'+(p.demo?"Fiktives Testbild":p.id===uid?"Dein Profilbild":"Profilbild des Mitarbeiters")+'</strong></div></div>'+(p.id===uid?'<div class="tp-card-detail-actions"><button type="button" data-card-action="avatar" class="primary">Profilbild ändern</button><button type="button" data-card-action="refresh">Aktualisieren</button></div>':'');
+  body.innerHTML='<div class="tp-card-view-heading"><div><small>'+(p.demo?'TEST · SIMULIERTER MITARBEITER':p.id===uid?'DEIN PROFIL':'MITARBEITERPROFIL')+'</small><h3>'+escape(p.name)+'</h3></div>'+(mode==="colleagues"?'<button type="button" class="subtle" data-card-action="list">‹ Alle Mitarbeiter</button>':'')+'</div><div class="tp-card-full-art">'+callingCardMarkup(p.name,active)+'</div><div class="tp-card-equipment"><div><small>Visitenkarte</small><strong>'+escape(equippedName(active.banner,"Standard"))+'</strong></div><div><small>Titel</small><strong>'+escape(equippedName(active.title,"Kein Titel ausgerüstet"))+'</strong></div><div><small>Profilbildrahmen</small><strong>'+escape(equippedName(active.frame,"Standardrahmen"))+'</strong></div><div><small>Karriere</small><strong>'+escape(rankLabel(p.rank))+'</strong></div><div><small>'+battlePassBadgeLabel+'</small><strong>'+(active.showcase?rewardArtwork(active.showcase,"tp-card-trophy-art")+escape(active.showcase.name):"Kein Abzeichen ausgerüstet")+'</strong></div><div><small>Profilbild</small><strong>'+(p.demo?"Fiktives Testbild":p.id===uid?"Dein Profilbild":"Profilbild des Mitarbeiters")+'</strong></div></div>'+(p.id===uid?'<div class="tp-card-detail-actions"><button type="button" data-card-action="avatar" class="primary">Profilbild ändern</button><button type="button" data-card-action="refresh">Aktualisieren</button></div>':'');
   const card=body.querySelector(".tp-card-full-art .tp-calling-card"),text=card.querySelector(".tp-calling-text"),avatar=document.createElement("span");
   avatar.className="tp-card-large-avatar tp-profile-picture";
   avatar.setAttribute("role","img");avatar.setAttribute("aria-label","Profilbild von "+p.name);
   applyFrameArt(avatar,active);
   card.prepend(avatar);const level=document.createElement("span");level.className="tp-card-level";level.textContent=rankLabel(p.rank);text.append(level);
-  if(active.showcase){const trophy=document.createElement("span");trophy.className="tp-card-inline-trophy";trophy.innerHTML=rewardArtwork(active.showcase,"tp-card-trophy-art")+escape(active.showcase.name);text.append(trophy);}
+  if(active.showcase){const badge=document.createElement("span");badge.className="tp-card-inline-trophy";badge.title=battlePassBadgeLabel+": "+active.showcase.name;badge.innerHTML=rewardArtwork(active.showcase,"tp-card-trophy-art")+escape(active.showcase.name);text.append(badge);}
   paintAvatar(avatar,p,null);void loadAvatar(p,avatar);
  }
  function list(){

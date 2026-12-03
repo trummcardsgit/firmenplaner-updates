@@ -16,6 +16,11 @@ assert.equal(resizeRewards(d,d.rewards,30)[2].art,original);
 const doc=new JSDOM('<section id="tp-bps-admin">'+bpAdminMarkup([],d,[],true,false,ui)+'</section>').window.document;
 const el=doc.querySelector("#tp-bps-admin");updateStudio(el,d,ui);
 assert.equal(el.querySelectorAll("[data-bps-pick]").length,30);
+assert.equal(el.querySelector('[data-bps-filter] option[value="Trophäe"]').textContent,"Abzeichen");
+assert.equal(el.querySelector('select[name="reward-kind-0"]').selectedOptions[0].textContent,"Abzeichen");
+assert.equal(el.querySelector('[data-bps-pick="1"] span:last-child').textContent,"Abzeichen");
+assert.doesNotMatch(el.textContent,/Trophäe/);
+assert.match(el.querySelector("[data-bps-stage]").textContent,/Abzeichen/);
 assert.equal(el.querySelectorAll("[data-bps-reward-row]:not([hidden])").length,1);
 assert.ok(el.querySelector('[name="reward-name-2"]').disabled);
 assert.equal(el.querySelectorAll("[data-bps-stage] .tp-bp-track .tp-bp-reward").length,30);
@@ -33,5 +38,5 @@ const name=live.querySelector('[name="reward-name-0"]');name.value="Frostiger Fr
 assert.match(live.querySelector("[data-bps-track]").textContent,/Frostiger Frühstarter/);
 assert.match(live.querySelector("[data-bps-stage]").textContent,/Frostiger Frühstarter/);
 live.querySelector("[data-bps-form],#tp-bps-form").dispatchEvent(new live.defaultView.Event("submit",{bubbles:true,cancelable:true}));await new Promise(r=>setTimeout(r,0));
-assert.equal(saved.rewards[0].name,"Frostiger Frühstarter");assert.equal(saved.rewards[2].art,original);
+assert.equal(saved.rewards[0].name,"Frostiger Frühstarter");assert.equal(saved.rewards[0].kind,"Trophäe","Database contract stays unchanged");assert.equal(saved.rewards[2].art,original);
 console.log("Battle Pass Studio: all stages, live preview, category filter, profile frame, safe import, resize, banner protection and save passed");
