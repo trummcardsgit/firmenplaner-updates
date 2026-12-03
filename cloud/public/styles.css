@@ -572,11 +572,12 @@ dialog.tp-project-delete-dialog::backdrop{background:var(--season-ui-background-
 .tp-company-search{display:block;position:relative;min-width:0;width:100%;text-align:left}
 .toolbar>.tp-company-search,.tp-ticket-filters>.tp-company-search{flex:1 1 200px;min-width:150px;max-width:100%}
 .tp-company-search-input{width:100%;min-width:0}
-.tp-company-search-results{display:block;max-height:min(260px,35vh);overflow-y:auto;overscroll-behavior:contain;margin-top:5px;border:1px solid var(--vc-pink,var(--season-ui-secondary,#b38cf4));border-radius:10px;background:var(--season-surface,var(--season-ui-surface,#282540));padding:4px}
-.tp-company-search-results[hidden],.tp-company-search-feedback[hidden]{display:none!important}
-.tp-company-result{display:block;cursor:pointer;padding:11px 12px;border-radius:7px;overflow-wrap:anywhere;line-height:1.35;color:inherit}
+.tp-company-search-popup{position:fixed;inset:auto;z-index:1000;box-sizing:border-box;margin:0;padding:4px;overflow:auto;overscroll-behavior:contain;border:1px solid var(--season-ui-border,var(--vc-pink,#b38cf4));border-radius:10px;background:var(--season-input,var(--season-ui-input,#282540));color:var(--season-text,var(--season-ui-text,#fff));box-shadow:0 10px 24px #0005;text-align:left;font-size:.875rem}
+.tp-company-search-popup[hidden],.tp-company-search-results[hidden],.tp-company-search-feedback[hidden]{display:none!important}
+.tp-company-search-results{display:block}
+.tp-company-result{display:block;cursor:pointer;padding:9px 10px;border-radius:7px;overflow-wrap:anywhere;line-height:1.35;color:inherit}
 .tp-company-result:hover,.tp-company-active{background:var(--season-accent,var(--season-ui-secondary,#9c69d6));color:var(--season-ui-buttonText,#171324)}
-.tp-company-search-feedback{display:block;font-size:.8rem;margin-top:5px;opacity:.85}
+.tp-company-search-feedback{display:block;padding:7px 10px;overflow-wrap:anywhere}
 @media(max-width:680px){.tp-company-result{min-height:44px}.tp-company-search-input{font-size:16px}}
 
 /* Explicit app updates: no involuntary reload while editing a ticket/document. */

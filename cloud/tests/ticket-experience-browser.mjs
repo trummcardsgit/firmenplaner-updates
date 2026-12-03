@@ -15,12 +15,14 @@ const css=[...doc.querySelectorAll('link[rel="stylesheet"]')].map(e=>'<link rel=
 const fixture='<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'+css+'</head><body class="vice-city-theme"><div id="tp-ticket-subnav"></div><main id="content"></main><script type="module" src="/fixture.js"></script></body></html>';
 const js=`import {createTicketCenter} from "/PREFIXtickets.js";
 import {applySeasonDesign} from "/PREFIXseason-design.js";
+import {installCompanySearch} from "/PREFIXcompany-search.js";
+installCompanySearch(document);
 const fixture={tp_tickets:[
 {id:1,title:"Dringend",description:"- [ ] Prüfen",priority:"urgent",created_at:"2026-12-01T08:00:00Z",status:"open",creator_id:"u",company_id:"c",work_category:"IT"},
 {id:2,title:"Niedrig",description:"Beispiel",priority:"low",created_at:"2026-12-02T08:00:00Z",status:"open",creator_id:"u",company_id:"c",work_category:"IT"},
 {id:3,title:"Hoch",description:"Beispiel",priority:"high",created_at:"2026-11-30T08:00:00Z",status:"open",creator_id:"u",company_id:"c",work_category:"Softline"},
 {id:4,title:"Normal",description:"Beispiel",priority:"normal",created_at:"2026-12-01T09:00:00Z",status:"open",creator_id:"u",company_id:"c",work_category:"Sonstiges"}],
-tp_companies:[{id:"c",name:"LGH Hippach"}],tp_members:[{user_id:"u",active:true,display_name:"Test"}],tp_ticket_events:[{id:1,ticket_id:1,kind:"comment",actor_id:"u",created_at:"2026-12-01T10:00:00Z",message:"  Alte Zeile\\n\\n    - [[b]]Eingerückte Liste[[/b]]\\n<img src=x onerror=alert(1)>"}]};
+tp_companies:[{id:"c",name:"LGH Hippach"},{id:"b",name:"Müller Innsbruck"},...Array.from({length:18},(_,i)=>({id:"long-"+i,name:"Zentrale "+(i+1)+" mit einem sehr langen Firmennamen für die Layoutprüfung"}))],tp_members:[{user_id:"u",active:true,display_name:"Test"}],tp_ticket_events:[{id:1,ticket_id:1,kind:"comment",actor_id:"u",created_at:"2026-12-01T10:00:00Z",message:"  Alte Zeile\\n\\n    - [[b]]Eingerückte Liste[[/b]]\\n<img src=x onerror=alert(1)>"}]};
 window.reads=0;window.calls=[];window.errors=[];window.prefs=null;window.uploads=[];window.failUploadOnce=false;
 const db={storage:{from(bucket){
  if(bucket!=="tp-ticket-attachments")throw Error("Wrong image bucket");
@@ -55,11 +57,37 @@ const server=createServer((req,res)=>{
 await new Promise(r=>server.listen(0,"127.0.0.1",r));
 let browser;
 try{
- browser=await chromium.launch();
+ browser=await chromium.launch(process.env.RHT_CHROMIUM_PATH?{executablePath:process.env.RHT_CHROMIUM_PATH,args:["--no-sandbox"]}:{});
  for(const viewport of [{width:1440,height:900},{width:820,height:1180},{width:390,height:844}]){
   const page=await browser.newPage({viewport}),errors=[];page.on("pageerror",e=>errors.push(e.message));
   await page.goto("http://127.0.0.1:"+server.address().port);await page.waitForFunction(()=>window.ready);
   const ids=()=>page.locator("[data-ticket-id]").evaluateAll(nodes=>nodes.map(n=>Number(n.dataset.ticketId)));
+  const geometry=selector=>page.locator(selector).evaluate(node=>({
+   rects:[node,...node.children].filter(el=>el.getClientRects().length).map(el=>el.getBoundingClientRect().toJSON()),
+   height:node.scrollHeight,scroll:node.scrollTop
+  }));
+  const popup=page.locator(".tp-company-search-popup:popover-open");
+  const assertPopupFits=async input=>{
+   const anchor=await input.boundingBox(),menu=await popup.boundingBox();
+   assert.ok(menu&&menu.height>0&&menu.width>0,"Company popup visible above the page or modal");
+   assert.ok(menu.x>=0&&menu.x+menu.width<=viewport.width+1&&menu.y>=0&&menu.y+menu.height<=viewport.height+1,"Company popup fits viewport");
+   assert.ok(menu.y>=anchor.y+anchor.height-1||menu.y+menu.height<=anchor.y+1,"Popup does not cover its search field");
+  };
+  const filter=page.locator(".tp-ticket-filters .tp-company-search-input");
+  await filter.waitFor();await filter.scrollIntoViewIfNeeded();
+  const before=await geometry(".tp-ticket-filters");
+  await filter.click();await assertPopupFits(filter);
+  assert.deepEqual(await geometry(".tp-ticket-filters"),before,"Opening firm filter must not move any toolbar control");
+  await filter.fill("keine passende firma xyz");
+  await popup.getByText("Keine passende Firma gefunden.").waitFor();
+  assert.deepEqual(await geometry(".tp-ticket-filters"),before,"No-result message must not move the toolbar");
+  await filter.press("Escape");assert.equal(await popup.count(),0);
+  assert.equal(await filter.inputValue(),"Alle Firmen");
+  await filter.click();await filter.fill("hippach");await popup.getByRole("option",{name:"LGH Hippach"}).click();
+  assert.equal(await page.locator("#tp-ticket-firm").inputValue(),"c");
+  await filter.click();await popup.getByRole("option",{name:"Alle Firmen"}).click();
+  assert.equal(await popup.count(),0);
+
   assert.deepEqual(await ids(),[2,4,1,3]);
   const reads=await page.evaluate(()=>window.reads);
   for(const [mode,order] of [["oldest",[3,1,4,2]],["priority-high",[1,3,4,2]],["priority-low",[2,4,3,1]],["newest",[2,4,1,3]]]){
@@ -122,7 +150,17 @@ try{
   assert.equal(columns,viewport.width<=640?1:2);
   // Real create form retains title, firm, priority, category, recurring options, editor, staff and attachments.
   await dialog.locator('[name="title"]').fill("Erstellt im Browser");
-  await dialog.locator('[name="company"]').selectOption("c");
+  const company=dialog.getByRole("combobox",{name:"Firma suchen"});
+  await company.scrollIntoViewIfNeeded();
+  const formBefore=await geometry("#tp-ticket-dialog .tp-ticket-form-meta");
+  await company.click();await assertPopupFits(company);
+  assert.deepEqual(await geometry("#tp-ticket-dialog .tp-ticket-form-meta"),formBefore,"Opening firm search must not resize ticket fields");
+  await company.press("Escape");
+  assert.equal(await dialog.isVisible(),true,"First Escape closes only the company menu");
+  await company.click();await company.fill("muller inns");
+  await company.press("ArrowDown");await company.press("Enter");
+  assert.equal(await company.inputValue(),"Müller Innsbruck");
+  assert.equal(await dialog.locator('[name="company"]').inputValue(),"b");
   await dialog.locator('[name="priority"]').selectOption("high");
   await dialog.locator('[name="work_category"]').selectOption("IT");
   await dialog.locator('[name="candidate"]').check();
@@ -150,6 +188,7 @@ try{
   assert.ok(footer.bottom<=footer.formBottom+1,"Save button fully reachable at the bottom: "+JSON.stringify(footer));
   await dialog.locator('button[type="submit"]').click();await page.waitForFunction(()=>window.calls.some(c=>c.fn==="tp_create_ticket")&&document.querySelector('[data-ticket-id="5"]'));
   assert.equal(await page.evaluate(()=>window.calls.find(c=>c.fn==="tp_create_ticket").args.p_description),longDescription);
+  assert.equal(await page.evaluate(()=>window.calls.find(c=>c.fn==="tp_create_ticket").args.p_company),"b");
   assert.equal(await page.evaluate(()=>window.uploads.length),1);
   assert.match(await page.evaluate(()=>window.uploads[0].path),/^5\/u\/[a-f0-9-]{36}-Screenshot-[a-f0-9-]+\.png$/);
   assert.equal(await page.evaluate(()=>window.uploads[0].opts.contentType),"image/png");
@@ -211,7 +250,7 @@ try{
   assert.equal(await latest.locator("img,script").count(),0);
   assert.match(await latest.textContent(),/<script>alert\(1\)<\/script>/);
   assert.deepEqual(await page.evaluate(()=>window.errors),[]);assert.deepEqual(errors,[]);
-  console.log("Chromium "+viewport.width+"x"+viewport.height+": responsive create/edit/comment dialogs, complete rounded borders, scrollable form inside rounded shell, no nested editor scrollbars, long text expansion and shrink, clipboard preview/cancel/remove/private save/edit/comment/retry, all sort modes, filter persistence, two palettes, Enter/paste whitespace and safe stored comments passed");
+  console.log("Chromium "+viewport.width+"x"+viewport.height+": responsive create/edit/comment dialogs, complete rounded borders, scrollable form inside rounded shell, no nested editor scrollbars, long text expansion and shrink, clipboard preview/cancel/remove/private save/edit/comment/retry, all sort modes, filter persistence, two palettes, Enter/paste whitespace, safe stored comments and anchored company search passed");
   await page.close();
  }
 }finally{await browser?.close();await new Promise(r=>server.close(r));}

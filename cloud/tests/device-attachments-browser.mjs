@@ -7,11 +7,13 @@ const base=resolve("cloud/public");
 const jpg=Buffer.from("/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/2wBDAQkJCQwLDBgNDRgyIRwhMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjL/wAARCAAMABADASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwDIooor2T9dP//Z","base64");
 const boot=`
 import {createDeviceCenter} from '/it-devices.js';
+import {installCompanySearch} from '/company-search.js';
+installCompanySearch(document);
 const device='10e06619-8373-4296-a0e3-1bcb58aaa44c',user='19e06619-8373-4296-a0e3-1bcb58aaa44c',other='20e06619-8373-4296-a0e3-1bcb58aaa44c';
 const path=device+'/'+other+'/00000000-0000-0000-0000-000000000001-'+btoa('Kollege.txt');
 const saved=new Map([[path,new Blob(['shared'])]]);
 const db={
- from(table){return {select(){return this},order(){return this},eq(){return this},range(){return {data:table==='tp_it_devices'?[{id:device,name:'Drucker',inventory_number:1001,serial_number:'TEST',status:'in_use'}]:[]}}}},
+ from(table){return {select(){return this},order(){return this},eq(){return this},range(){return {data:table==='tp_it_devices'?[{id:device,name:'Drucker',inventory_number:1001,serial_number:'TEST',status:'in_use',company_id:'demo'}]:[]}}}},
  storage:{from(bucket){if(bucket!=='tp-device-attachments')throw Error('wrong bucket');return {
   async list(prefix){const found=[...saved].filter(([p])=>p.startsWith(prefix+'/'));return {data:prefix===device?
     [...new Set(found.map(([p])=>p.split('/')[1]))].map(name=>({name,id:null})):
@@ -23,7 +25,7 @@ const db={
  }}}
 };
 window.failOnce=true;
-const center=createDeviceCenter({db,userId:()=>user,isAdmin:()=>new URLSearchParams(location.search).has('admin'),companies:()=>[],members:()=>[],openTicket(){},notice(){},fail(err){window.failure=String(err)}});
+const center=createDeviceCenter({db,userId:()=>user,isAdmin:()=>new URLSearchParams(location.search).has('admin'),companies:()=>[{id:'demo',name:'Beispielfirma'},{id:'other',name:'Andere Firma'}],members:()=>[],openTicket(){},notice(){},fail(err){window.failure=String(err)}});
 document.querySelector('main').innerHTML=center.page();await center.open();
 `;
 const server=createServer(async(req,res)=>{
@@ -44,6 +46,27 @@ async function open(page,suffix=""){
 }
 try{
  const desktop=await browser.newPage({viewport:{width:1180,height:800}});
+ await desktop.goto(url);
+ const filter=desktop.locator('.tp-device-filters .tp-company-search-input');
+ const nextField=desktop.locator('[data-device-filter="category"]');
+ await filter.waitFor();const before=await nextField.boundingBox();
+ await filter.click();
+ await desktop.locator('.tp-company-search-popup:popover-open').waitFor();
+ assert.deepEqual(await nextField.boundingBox(),before,"Device company filter does not move adjacent fields");
+ await desktop.getByRole("option",{name:"Andere Firma",exact:true}).click();
+ await button(desktop,"Details / Tickethistorie").waitFor({state:"detached"});
+ assert.equal(await filter.inputValue(),"Andere Firma");
+ assert.equal(await desktop.locator('.tp-company-search-popup:popover-open').count(),0,"No popup left behind after filter redraw");
+ await filter.click();
+ await desktop.getByRole("option",{name:"Alle Firmen",exact:true}).click();
+ await desktop.locator('[data-device-new]').click();
+ const edit=desktop.locator("#tp-device-dialog"),editCompany=edit.getByRole("combobox",{name:"Firma suchen"});
+ await editCompany.click();
+ await edit.getByRole("option",{name:"Beispielfirma",exact:true}).click();
+ assert.equal(await edit.locator('[name="company_id"]').inputValue(),"demo");
+ assert.equal(await desktop.locator('.tp-company-search-popup:popover-open').count(),0,"Clicking an option inside a label must not reopen the popup");
+ await edit.getByRole("button",{name:"Abbrechen",exact:true}).click();
+ await edit.waitFor({state:"hidden"});
  await open(desktop);
  assert.equal(await button(desktop,"Foto aufnehmen").count(),0);
  assert.equal(await desktop.getByRole("button",{name:"Löschen Kollege.txt"}).count(),0);
