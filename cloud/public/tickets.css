@@ -448,3 +448,29 @@ dialog#editor #entry-form{
 .tp-ticket-card .tp-device-links .tp-season-device-icon { color: var(--season-ui-accent, #ff92c8); }
 .tp-ticket-card .tp-device-links [data-tp-action="device"] > span { min-width: 0; }
 .tp-ticket-dialog .tp-attachment-file { align-items: center; }
+
+/* Compact ticket history between the form fields and the full-size editor. */
+.tp-ticket-heading-sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.tp-recent-tickets{min-width:0;padding:10px 14px;border:1px solid var(--season-ui-border,#82688f);border-radius:11px;background:var(--season-ui-input,#211a33);color:var(--season-ui-text,#fff)}
+.tp-recent-tickets[hidden],.tp-recent-tickets [hidden]{display:none!important}
+.tp-recent-tickets h3{margin:0 0 6px;font-size:.95rem}
+.tp-recent-tickets p{margin:5px 0;font-size:.85rem}
+.tp-recent-tickets ol{margin:0;padding:0;list-style:none}
+.tp-recent-tickets li{border-top:1px solid var(--season-ui-border,#58496c)}
+.tp-recent-tickets .tp-recent-ticket-open{display:grid;grid-template-columns:30px minmax(0,1fr) max-content;gap:10px;align-items:center;width:100%;min-width:0;padding:6px 5px;border:0;border-radius:6px;background:transparent;box-shadow:none;color:inherit;text-align:left;cursor:pointer}
+.tp-recent-tickets .tp-recent-ticket-open:is(:hover,:focus-visible){background:var(--season-ui-raised,#453152)}
+.tp-recent-tickets .tp-recent-ticket-open:focus-visible,.tp-ticket-card[tabindex="-1"]:focus{outline:2px solid var(--season-ui-accent,#ff92c8);outline-offset:-2px}
+.tp-recent-ticket-icon{display:grid;place-items:center;width:30px;height:29px;border:1px solid var(--season-ui-accent-a62,#a76d99);border-radius:7px;background:var(--season-ui-raised,#453152);color:var(--season-ui-accent,#ff92c8)}
+.tp-recent-ticket-copy,.tp-recent-ticket-meta{display:grid;min-width:0;line-height:1.35}
+.tp-recent-ticket-copy strong,.tp-recent-ticket-copy span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tp-recent-ticket-copy strong{font-size:.875rem}
+.tp-recent-ticket-copy span,.tp-recent-ticket-meta{font-size:.76rem;color:var(--season-ui-muted,#d0c4dd)}
+.tp-recent-ticket-meta{text-align:right}
+.tp-recent-tickets .tp-recent-ticket-toggle{min-height:32px;margin-top:5px;padding:4px 9px;border:1px solid var(--season-ui-accent-a62,#a76d99);border-radius:7px;background:var(--season-ui-raised,#453152);color:var(--season-ui-text,#fff);font-size:.78rem}
+@media(max-width:640px){
+ .tp-recent-tickets{padding:9px 10px}
+ .tp-recent-tickets .tp-recent-ticket-open{min-height:44px;grid-template-columns:24px minmax(0,1fr);column-gap:8px;row-gap:2px}
+ .tp-recent-ticket-icon{width:24px;height:25px;grid-row:span 2}
+ .tp-recent-ticket-meta{display:flex;flex-wrap:wrap;gap:5px;text-align:left}
+ .tp-recent-tickets .tp-recent-ticket-toggle{min-height:44px}
+}

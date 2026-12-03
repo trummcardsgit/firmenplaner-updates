@@ -44,6 +44,10 @@ const center=createTicketCenter({db,userId:()=>"u",isAdmin:()=>false,notice(){},
 const mount=async()=>{document.getElementById("content").innerHTML=center.page();await center.open()};
 window.reopen=async()=>{center.reset();center.setMenuVisible(true);await mount()};
 window.theme=palette=>applySeasonDesign(document,palette?{name:"Browser regression",assets:{},palette}:null,"tickets");
+window.seedRecent=async()=>{
+ for(const n of [2,6,1,7,5,3,4])fixture.tp_tickets.push({id:10+n,title:"Historie "+n,description:n===7?"[[b]]Vorschau[[/b]] <img src=x onerror=alert(1)>":"Kurze Beschreibung",priority:"normal",created_at:"2026-11-"+String(10+n)+"T08:00:00Z",status:n===7?"closed":"open",creator_id:"u",company_id:"b",work_category:"IT"});
+ await center.open();
+};
 await mount();window.ready=true;`.replaceAll("PREFIX",prefix);
 const types={".js":"text/javascript",".css":"text/css",".svg":"image/svg+xml",".webp":"image/webp",".png":"image/png",".avif":"image/avif",".woff2":"font/woff2"};
 const server=createServer((req,res)=>{
@@ -145,7 +149,14 @@ try{
   await dialog.locator("#tp-ticket-cancel").click();
   assert.equal(await page.evaluate(()=>window.uploads.length),0);
   assert.equal(await page.evaluate(async url=>{try{await fetch(url);return true;}catch{return false;}},cancelledUrl),false,"Cancelled image URL is revoked");
+  await page.evaluate(()=>window.seedRecent());
   await page.locator('[data-tp-action="create"]').click();await checkGeometry();
+  assert.equal(await dialog.getAttribute("aria-labelledby"),"tp-ticket-dialog-heading");
+  assert.equal(await dialog.locator("h2").evaluate(el=>el.offsetHeight),1,"New ticket heading takes no visible form space");
+  const history=dialog.locator("[data-recent-company-tickets]");
+  assert.equal(await history.isVisible(),false,"No history before picking a company");
+  assert.equal(await dialog.locator('[name="company"]').inputValue(),"");
+  const editorBounds=await dialog.locator(".tp-rich-surface").boundingBox();
   const columns=await dialog.locator(".tp-ticket-form-meta").evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(" ").length);
   assert.equal(columns,viewport.width<=640?1:2);
   // Real create form retains title, firm, priority, category, recurring options, editor, staff and attachments.
@@ -160,6 +171,31 @@ try{
   await company.click();await company.fill("muller inns");
   await company.press("ArrowDown");await company.press("Enter");
   assert.equal(await company.inputValue(),"Müller Innsbruck");
+  const historyTitles=()=>history.locator("li:visible strong").allTextContents();
+  assert.deepEqual(await historyTitles(),["Historie 7","Historie 6","Historie 5"],"Newest three by date, including closed tickets");
+  assert.equal(await history.locator("li:visible time").count(),3);
+  assert.match(await history.locator("li").first().textContent(),/Vorschau <img/);
+  assert.equal(await history.locator("img,script").count(),0);
+  const expanded=history.getByRole("button",{name:/3 weitere Tickets/});
+  await expanded.click();
+  assert.deepEqual(await historyTitles(),["Historie 7","Historie 6","Historie 5","Historie 4","Historie 3","Historie 2"]);
+  assert.equal(await expanded.count(),0);
+  const less=history.getByRole("button",{name:"Weniger anzeigen"});
+  assert.equal(await less.getAttribute("aria-expanded"),"true");
+  await less.click();assert.equal((await historyTitles()).length,3);
+  await expanded.click();
+  const selectFirm=async(q)=>{await company.click();await company.fill(q);await company.press("Enter");};
+  await selectFirm("zentrale 18");
+  assert.equal(await history.getByRole("status").isVisible(),true);
+  assert.equal(await history.getByRole("button").count(),0);
+  await selectFirm("hippach");assert.equal((await historyTitles()).length,3);
+  assert.equal(await history.getByRole("button",{name:/1 weiteres Ticket/}).count(),1);
+  await selectFirm("muller inns");
+  assert.equal((await historyTitles()).length,3,"Company change resets expansion");
+  assert.equal(await dialog.locator('[name="title"]').inputValue(),"Erstellt im Browser");
+  const currentBounds=await dialog.locator(".tp-rich-surface").boundingBox();
+  assert.equal(currentBounds.width,editorBounds.width,"History must not narrow the editor");
+  assert.equal(currentBounds.height,editorBounds.height,"History must not shrink the editor");
   assert.equal(await dialog.locator('[name="company"]').inputValue(),"b");
   await dialog.locator('[name="priority"]').selectOption("high");
   await dialog.locator('[name="work_category"]').selectOption("IT");
@@ -249,8 +285,43 @@ try{
   assert.equal(await latest.locator("[data-rich-indent]").getAttribute("data-rich-indent"),"    ");
   assert.equal(await latest.locator("img,script").count(),0);
   assert.match(await latest.textContent(),/<script>alert\(1\)<\/script>/);
+  // Opening company history navigates to the actual ticket card, even if hidden by the current status filter.
+  const callsBeforeOpen=await page.evaluate(()=>window.calls.length);
+  const uploadsBeforeOpen=await page.evaluate(()=>window.uploads.length);
+  await page.locator("#tp-ticket-status").selectOption("open");
+  assert.equal(await card(17).count(),0);
+  await page.locator('[data-tp-action="create"]').click();
+  await selectFirm("muller inns");
+  const latestTicket=history.getByRole("button",{name:"Ticket #17 öffnen: Historie 7"});
+  assert.equal(await latestTicket.getAttribute("type"),"button");
+  let prompts=0;page.on("dialog",prompt=>{prompts++;return prompt.dismiss();});
+  await latestTicket.press("Enter");
+  await dialog.waitFor({state:"hidden"});
+  await card(17).waitFor();
+  assert.equal(await card(17).evaluate(el=>el===document.activeElement),true);
+  assert.equal(await page.locator("#tp-ticket-status").inputValue(),"");
+  assert.equal(prompts,0,"Picking a company alone does not require confirmation");
+  page.removeAllListeners("dialog");
+  // A staged file and draft text remain intact when the user declines to leave.
+  await page.locator('[data-tp-action="create"]').click();
+  await selectFirm("muller inns");
+  await dialog.locator('[name="title"]').fill("Ungespeicherter Entwurf");
+  await pasteImage();await preview.waitFor();
+  await expanded.click();
+  const older=history.getByRole("button",{name:"Ticket #14 öffnen: Historie 4"});
+  page.once("dialog",async prompt=>{assert.match(prompt.message(),/Entwurf verwerfen/);await prompt.dismiss();});
+  await older.click();
+  assert.equal(await dialog.isVisible(),true);
+  assert.equal(await dialog.locator('[name="title"]').inputValue(),"Ungespeicherter Entwurf");
+  assert.equal(await tile.count(),1);
+  page.once("dialog",prompt=>prompt.accept());
+  await older.click();
+  await dialog.waitFor({state:"hidden"});
+  assert.equal(await card(14).evaluate(el=>el===document.activeElement),true);
+  assert.equal(await page.evaluate(()=>window.calls.length),callsBeforeOpen,"Opening never creates or updates a ticket");
+  assert.equal(await page.evaluate(()=>window.uploads.length),uploadsBeforeOpen,"Opening never uploads draft attachments");
   assert.deepEqual(await page.evaluate(()=>window.errors),[]);assert.deepEqual(errors,[]);
-  console.log("Chromium "+viewport.width+"x"+viewport.height+": responsive create/edit/comment dialogs, complete rounded borders, scrollable form inside rounded shell, no nested editor scrollbars, long text expansion and shrink, clipboard preview/cancel/remove/private save/edit/comment/retry, all sort modes, filter persistence, two palettes, Enter/paste whitespace, safe stored comments and anchored company search passed");
+  console.log("Chromium "+viewport.width+"x"+viewport.height+": responsive create/edit/comment dialogs, complete rounded borders, scrollable form inside rounded shell, no nested editor scrollbars, long text expansion and shrink, clipboard preview/cancel/remove/private save/edit/comment/retry, all sort modes, filter persistence, two palettes, Enter/paste whitespace, safe stored comments anchored company search expandable 3+3 ticket history and opening existing tickets without submission passed");
   await page.close();
  }
 }finally{await browser?.close();await new Promise(r=>server.close(r));}
