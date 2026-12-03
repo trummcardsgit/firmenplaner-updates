@@ -21,7 +21,7 @@ assert.equal(canAttach(t,"other",false,[{ticket_id:42,user_id:"other",response:"
 assert.equal(canAttach({...t,status:"closed"},"user",true,[]),false);
 assert.equal(canAttach({...t,status:"rejected"},"user",true,[]),false);
 const src=readFileSync(new URL("../public/tickets.js",import.meta.url),"utf8");
-assert.ok(src.includes("attachmentPicker,createWithAttachments"));
+assert.match(src,/attachmentPicker,\(f,btn\)=>createWithAttachments\(f,btn,mail,onAdopt\)/);
 assert.ok(src.includes("await uploadAttachments(bucket,id,u,selected"));
 console.log("Ticket attachments: file validation, multi-upload, partial failure, permissions and integration passed");
 

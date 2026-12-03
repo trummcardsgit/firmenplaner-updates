@@ -83,7 +83,7 @@ export function countActiveTickets(tickets,candidates,uid,category){
  return filterTickets(tickets,candidates,uid,category).filter(t=>t.status==="open"||t.status==="accepted").length;
 }
 export const ticketCategories=[["all","All Tickets"],["open","Open Tickets"],["my","My Tickets"]];
-export function createTicketCenter({db,userId,isAdmin,notice,fail,refreshApp,ticketOrder=()=>[],customizeOrder=()=>{},openDevice=()=>{},uploadConfig=null}){
+export function createTicketCenter({db,userId,isAdmin,notice,fail,refreshApp,ticketOrder=()=>[],customizeOrder=()=>{},openDevice=()=>{},uploadConfig=null,openExistingFromMail=()=>{},canOpenMailDraft=()=>false}){
  let data=null,tab="all",firm="",status="open",search="",sort="newest",busy=false,epoch=0,focusId="",polling=false,menuVisible=false,stats={days:"30",company:"",scope:"mine"};
  let preferences=new Map(),prefsReady=false,prefsSaving=false,prefsGeneration=0,restorePending=true;
  let checkSave=null,clipboardDraft=null,attachmentPreview=null,mediaGeneration=0;
@@ -205,11 +205,12 @@ export function createTicketCenter({db,userId,isAdmin,notice,fail,refreshApp,tic
    root()?.querySelectorAll("article details").forEach(d=>{if(expanded.includes(d.closest("article")?.dataset.ticketId))d.open=true});
   }
  }
- function page(mode="tickets"){return '<section id="tp-ticket-root" data-mode="'+(mode==="statistics"?"statistics":"tickets")+'" class="tp-ticket-center"><p>Daten werden geladen …</p></section>'}
+ function page(mode="tickets"){if(mode==="mail-inbox")return '<section id="tp-ticket-root" data-mode="mail-inbox"><dialog id="tp-ticket-dialog" class="tp-ticket-dialog"></dialog></section>';return '<section id="tp-ticket-root" data-mode="'+(mode==="statistics"?"statistics":"tickets")+'" class="tp-ticket-center"><p>Daten werden geladen …</p></section>'}
  function error(e){if(hasOpenDialog()||isChecklistSaving()){console.warn("Ticket refresh failed while dialog open",e);return;}if(root())root().innerHTML='<div class="tp-ticket-panel"><p>Ticket-Center nicht verfügbar. Die Enterprise-Datenbank muss eingerichtet sein.</p><button type="button" id="tp-ticket-retry">Erneut laden</button></div>';document.getElementById("tp-ticket-retry")?.addEventListener("click",()=>open());fail(e)}
  function open(id="",{useLoaded=false}={}){if(hasOpenDialog()||isChecklistSaving())return Promise.resolve();if(id){restorePending=false;focusId=String(id);tab="all";firm="";status="";search=""}syncMenu();if(data){draw();if(useLoaded)return Promise.resolve();}return read().catch(error)}
  function draw(){
   const el=root();if(!el||!data||hasOpenDialog()||isChecklistSaving())return;
+  if(el.dataset.mode==="mail-inbox")return;
   if(el.dataset.mode==="statistics"){
    el.innerHTML=analyticsMarkup(data,uid(),isAdmin(),stats);
    for(const [id,key] of [["tp21-period","days"],["tp21-company","company"],["tp21-scope","scope"]])el.querySelector("#"+id).onchange=e=>{stats={...stats,[key]:e.target.value};draw();};
@@ -345,13 +346,13 @@ export function createTicketCenter({db,userId,isAdmin,notice,fail,refreshApp,tic
    mountRecentCompanyTickets(form,data?.tickets||[],id=>{
     if(!d.open||busy||isChecklistSaving()||uid()!==u||!data?.tickets.some(t=>String(t.id)===id&&String(t.company_id)===form.elements.company.value))return;
     if((draftState()!==initialDraft||clipboardDraft?.pending||clipboardDraft?.files().length)&&!confirm("Dein neues Ticket wurde noch nicht gespeichert. Entwurf verwerfen und das bestehende Ticket öffnen?"))return;
-    clearTicketMedia();d.close();void open(id,{useLoaded:true});
+    clearTicketMedia();d.close();if(root()?.dataset.mode==="mail-inbox")openExistingFromMail(id);else void open(id,{useLoaded:true});
    });
   }
   d.showModal();
  }
  const attachmentPicker='<label>Dateien anhängen (optional)<input name="attachments" type="file" multiple accept="'+attachmentAccept+'"><small>PDF, Bilder, Word, Excel, PowerPoint, CSV, Text und ZIP · maximal 10 MB pro Datei</small></label>';
- async function createWithAttachments(f,btn){
+ async function createWithAttachments(f,btn,mail=null,onAdopt=()=>{}){
   if(busy)return;
   const recurring=f.get("recurring")==="yes",cycle=f.get("cycle"),users=f.getAll("candidate"),files=f.getAll("attachments").filter(file=>file.name),category=f.get("work_category");
   if(!validWorkCategory(category)){notice("Bitte eine Kategorie auswählen.");return;}
@@ -367,7 +368,7 @@ export function createTicketCenter({db,userId,isAdmin,notice,fail,refreshApp,tic
   try{
    const args={p_company:f.get("company"),p_title:f.get("title"),p_description:f.get("description"),p_priority:f.get("priority"),p_work_category:category};
    const selectedDevices=f.getAll("device_ids");
-   const r=recurring?await db.rpc(selectedDevices.length?"tp_create_recurring_ticket_with_devices":"tp_create_recurring_ticket",{...args,p_cycle:cycle,...(selectedDevices.length?{p_devices:selectedDevices}:{})}):await db.rpc(selectedDevices.length?"tp_create_ticket_with_devices":"tp_create_ticket",{...args,p_users:users,...(selectedDevices.length?{p_devices:selectedDevices}:{})});
+   const r=mail?await db.rpc("tp_exchange_inbox_adopt",{...args,p_id:mail.id,p_users:users,p_devices:selectedDevices}):recurring?await db.rpc(selectedDevices.length?"tp_create_recurring_ticket_with_devices":"tp_create_recurring_ticket",{...args,p_cycle:cycle,...(selectedDevices.length?{p_devices:selectedDevices}:{})}):await db.rpc(selectedDevices.length?"tp_create_ticket_with_devices":"tp_create_ticket",{...args,p_users:users,...(selectedDevices.length?{p_devices:selectedDevices}:{})});
    if(r.error)throw r.error;
    createdId=r.data;
    if(uid()!==u)return;
@@ -381,7 +382,7 @@ export function createTicketCenter({db,userId,isAdmin,notice,fail,refreshApp,tic
    clearTicketMedia();d?.close();
    if(recurring){tab="my";firm="";status="accepted";search="";restorePending=false;focusId=String(createdId);}
    notice(result.failed.length?"Ticket #"+createdId+" erstellt. "+result.failed.length+" Anhang/Anhänge fehlgeschlagen. Bitte im Ticket erneut hinzufügen.":"Ticket erstellt"+(files.length?" · "+result.uploaded.length+" Anhänge gespeichert.":"."));
-   await read();
+   if(mail)onAdopt();else await read();
    if(result.failed.length&&uid()===u&&root())await showFiles(createdId,result.failed.map(x=>x.file.name+": "+x.error),result.failed.map(x=>x.file));
   }catch(e){
    if(uid()===u){
@@ -389,6 +390,17 @@ export function createTicketCenter({db,userId,isAdmin,notice,fail,refreshApp,tic
     else fail(e);
    }
   }finally{d?.removeEventListener("cancel",preventClose);if(uid()===u){busy=false;btn.disabled=false;if(cancel)cancel.disabled=false;}}
+ }
+ function createDraft(mail=null,onAdopt=()=>{}){
+  if(!data?.companies.length||!data?.members.some(m=>m.active)){notice("Zuerst müssen Firmen und Mitarbeiter eingerichtet werden.");return;}
+   dialog("Neues Ticket",'<div class="tp-ticket-form-meta"><label>Titel<input name="title" required maxlength="200" value="'+esc(mail?.subject||"")+'"></label><label>Firma<select name="company" required><option value="">Firma auswählen</option>'+options(Object.fromEntries(data.companies.map(c=>[c.id,c.name])),mail?.company_id||"")+'</select></label><label>Priorität<select name="priority">'+options(priorities,"normal")+'</select></label>'+workCategoryField()+'</div>'+recentCompanyTicketsMarkup+ticketEditorMarkup("description","Problembeschreibung",20000,mail?.body||"")+(mail?"":'<label class="tp-ticket-check"><input type="checkbox" name="recurring" value="yes"> Wiederkehrendes Ticket</label><div data-recurring-cycle hidden><label>Wiederholungszyklus<select name="cycle" disabled required><option value="daily">Täglich</option><option value="weekly">Wöchentlich</option><option value="monthly" selected>Monatlich</option><option value="quarterly">Quartalsweise</option><option value="yearly">Jährlich</option></select></label><small>Das erste Ticket wird sofort erstellt. Alle weiteren erscheinen automatisch unter My Tickets des Erstellers.</small></div>')+'<fieldset data-recurring-staff><legend>Zuständige Mitarbeiter</legend>'+memberOptions()+'</fieldset>'+devicePickerMarkup()+attachmentPicker,(f,btn)=>createWithAttachments(f,btn,mail,onAdopt),[],true);
+ }
+ async function openMailDraft(mail,onAdopt){
+  const u=uid(),el=root();
+  if(!u||!canOpenMailDraft()||el?.dataset.mode!=="mail-inbox"||hasOpenDialog()||busy)return;
+  // Refresh only the data used by the shared ticket editor.
+  await read();
+  if(uid()===u&&canOpenMailDraft()&&root()===el&&!hasOpenDialog())createDraft(mail,onAdopt);
  }
  function action(a,id,b){
   if(hasOpenDialog()||busy)return;
@@ -433,9 +445,7 @@ export function createTicketCenter({db,userId,isAdmin,notice,fail,refreshApp,tic
   if(a==="stop-recurring"){if(confirm("Wiederholung beenden? Bereits erstellte Tickets bleiben erhalten."))call("tp_stop_recurring_ticket",{p_ticket:id},b);return;}
   if(a==="files"){showFiles(id).catch(fail);return}
   if(a==="accept"||a==="decline"){call("tp_respond_ticket",{p_ticket:id,p_accept:a==="accept"},b);return}
-  if(a==="create"){
-   if(!data.companies.length||!data.members.some(m=>m.active)){notice("Zuerst müssen Firmen und Mitarbeiter eingerichtet werden.");return}
-   dialog("Neues Ticket",'<div class="tp-ticket-form-meta"><label>Titel<input name="title" required maxlength="200"></label><label>Firma<select name="company" required><option value="">Firma auswählen</option>'+options(Object.fromEntries(data.companies.map(c=>[c.id,c.name])),"")+'</select></label><label>Priorität<select name="priority">'+options(priorities,"normal")+'</select></label>'+workCategoryField()+'</div>'+recentCompanyTicketsMarkup+ticketEditorMarkup("description","Problembeschreibung")+'<label class="tp-ticket-check"><input type="checkbox" name="recurring" value="yes"> Wiederkehrendes Ticket</label><div data-recurring-cycle hidden><label>Wiederholungszyklus<select name="cycle" disabled required><option value="daily">Täglich</option><option value="weekly">Wöchentlich</option><option value="monthly" selected>Monatlich</option><option value="quarterly">Quartalsweise</option><option value="yearly">Jährlich</option></select></label><small>Das erste Ticket wird sofort erstellt. Alle weiteren erscheinen automatisch unter My Tickets des Erstellers.</small></div><fieldset data-recurring-staff><legend>Zuständige Mitarbeiter</legend>'+memberOptions()+'</fieldset>'+devicePickerMarkup()+attachmentPicker,createWithAttachments,[],true);
+  if(a==="create"){createDraft();return;
   }else if(a==="close"){
    const t=data?.tickets.find(x=>String(x.id)===String(id));
    if(!t||t.status!=="accepted"||!(t.assignee_id===uid()||isAdmin()))return;
@@ -524,5 +534,5 @@ export function createTicketCenter({db,userId,isAdmin,notice,fail,refreshApp,tic
  }
  setInterval(poll,15000);
  setInterval(()=>{if(!data||!root()||document.hidden)return;root().querySelectorAll("[data-timer-ticket]").forEach(b=>{b.textContent=duration(secondsFor((data.times||[]).filter(r=>r.owner_id===uid()&&String(r.ticket_id)===b.dataset.timerTicket)));});},1000);
- return {page,open,reset,poll,setMenuVisible,hasOpenDialog,isChecklistSaving};
+ return {page,open,openMailDraft,reset,poll,setMenuVisible,hasOpenDialog,isChecklistSaving};
 }

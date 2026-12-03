@@ -12,7 +12,7 @@ const html=readFileSync(resolve(root,"index.html"),"utf8");
 const doc=new JSDOM(html).window.document;
 const css=[...doc.querySelectorAll('link[rel="stylesheet"]')].map(e=>'<link rel="stylesheet" href="'+e.getAttribute("href")+'">').join("");
 const fixture='<html><head><meta name="viewport" content="width=device-width,initial-scale=1">'+css+'</head><body class="vice-city-theme"><div id="app" class="app-shell"><aside class="sidebar">'+doc.getElementById("nav").outerHTML+'<div class="side-bottom">'+doc.querySelector(".side-bottom > [data-menu-customize]").outerHTML+'</div></aside><main><h1>RHTFLOW</h1></main>'+doc.querySelector(".bottom-nav").outerHTML+doc.getElementById("tp-mobile-menu-groups").outerHTML+'</div>'+doc.getElementById("tp-menu-dialog").outerHTML+'<script type="module" src="/fixture.js"></script></body></html>';
-const js='import {applyMenu,bindMenuGroups,allowedMenu,createMenuEditor,normalizeMenu} from "/'+prefix+'menu-preferences.js";let admin=false,view="dashboard",prefs=normalizeMenu(),persisted=null;const db={from(){return{upsert(v){persisted=structuredClone(v);return this},select(){return this},async single(){return{data:persisted}}}}};const editor=createMenuEditor({document,db,userId:()=>"ci",isAdmin:()=>admin,onSaved:p=>{prefs=p;applyMenu(document,prefs,admin,view);window.saved=structuredClone(p)},onError:e=>{throw e}});window.setRole=value=>{admin=value;if(!allowedMenu(view,admin))view="dashboard";applyMenu(document,prefs,admin,view)};bindMenuGroups(document);for(const b of document.querySelectorAll("[data-view]"))b.addEventListener("click",()=>{if(allowedMenu(b.dataset.view,admin)){view=b.dataset.view;applyMenu(document,prefs,admin,view)}});for(const b of document.querySelectorAll("[data-menu-customize]"))b.addEventListener("click",()=>editor.open(prefs));window.setRole(false);window.ready=true;';
+const js='import {applyMenu,bindMenuGroups,allowedMenu,createMenuEditor,normalizeMenu} from "/'+prefix+'menu-preferences.js";if(location.search.includes("mail=1"))window.TRUMMPLANER_CONFIG={staging:true,supabaseUrl:"https://cpycfxolqpidfjbhhsmr.supabase.co"};let admin=false,view="dashboard",prefs=normalizeMenu(),persisted=null;const db={from(){return{upsert(v){persisted=structuredClone(v);return this},select(){return this},async single(){return{data:persisted}}}}};const editor=createMenuEditor({document,db,userId:()=>"ci",isAdmin:()=>admin,onSaved:p=>{prefs=p;applyMenu(document,prefs,admin,view);window.saved=structuredClone(p)},onError:e=>{throw e}});window.setRole=value=>{admin=value;if(!allowedMenu(view,admin))view="dashboard";applyMenu(document,prefs,admin,view)};bindMenuGroups(document);for(const b of document.querySelectorAll("[data-view]"))b.addEventListener("click",()=>{if(allowedMenu(b.dataset.view,admin)){view=b.dataset.view;applyMenu(document,prefs,admin,view)}});for(const b of document.querySelectorAll("[data-menu-customize]"))b.addEventListener("click",()=>editor.open(prefs));window.setRole(false);window.ready=true;';
 const types={".js":"text/javascript",".css":"text/css",".svg":"image/svg+xml",".webp":"image/webp",".png":"image/png",".avif":"image/avif",".woff2":"font/woff2"};
 const server=createServer((req,res)=>{
  const url=new URL(req.url,"http://localhost");
@@ -25,10 +25,10 @@ const server=createServer((req,res)=>{
 await new Promise(r=>server.listen(0,"127.0.0.1",r));
 let browser;
 try{
- browser=await chromium.launch();
+ browser=await chromium.launch(process.env.RHT_CHROMIUM_PATH?{executablePath:process.env.RHT_CHROMIUM_PATH,args:["--no-sandbox"]}:{});
  for(const viewport of [{width:1280,height:800},{width:390,height:844}]){
   const mobile=viewport.width<680,page=await browser.newPage({viewport});
-  await page.goto("http://127.0.0.1:"+server.address().port);await page.waitForFunction(()=>window.ready);
+  const testMode=process.env.RHTFLOW_TEST_BUILD==="1";await page.goto("http://127.0.0.1:"+server.address().port+(testMode?"?mail=1":""));await page.waitForFunction(()=>window.ready);
   const group=page.locator((mobile?".bottom-nav":"#nav")+' [data-menu-group="management"]');
   const panel=page.locator("#tp-management-"+(mobile?"mobile":"desktop"));
   assert.equal(await group.isVisible(),false);assert.equal(await panel.isVisible(),false);
@@ -76,14 +76,25 @@ try{
   for(const key of menuKeys)await toggle('[data-menu-visibility="'+key+'"]',false);
   await page.locator("#tp-menu-save").click();await dialog.waitFor({state:"hidden"});
   assert.equal(await page.locator(root+' > button[data-view]:not([hidden]),'+root+' > button[data-menu-group]:not([hidden])').count(),0);
-  assert.equal(await page.evaluate(()=>window.saved.hidden_items.length),14);
+  assert.equal(await page.evaluate(()=>window.saved.hidden_items.length),testMode?15:14);
   assert.ok(await customize.isVisible());await customize.click();
   await page.locator("#tp-menu-reset").click();await page.locator("#tp-menu-save").click();await dialog.waitFor({state:"hidden"});
   assert.deepEqual(await page.evaluate(()=>window.saved.hidden_items),[]);
   await page.evaluate(()=>window.setRole(false));
-  await customize.click();assert.equal(await page.locator('[data-menu-visibility="tickets"]').isDisabled(),true);
+  await customize.click();assert.equal(await page.locator('[data-menu-visibility="tickets"]').isDisabled(),false);
   assert.equal(await page.locator('[data-menu-visibility="management"]').count(),0);
-  await page.locator("#tp-menu-cancel").click();
+  const memberEntry=testMode?"mailinbox":"tickets";
+  const memberButton=page.locator(root+' > [data-view="'+memberEntry+'"]');
+  await toggle('[data-menu-visibility="'+memberEntry+'"]',false);
+  await toggle('[data-menu-child="notes"]',false);
+  await page.locator("#tp-menu-save").click();await dialog.waitFor({state:"hidden"});
+  assert.equal(await memberButton.isVisible(),false);
+  assert.ok(await customize.isVisible());
+  await customize.click();
+  await toggle('[data-menu-visibility="'+memberEntry+'"]',true);
+  await toggle('[data-menu-child="notes"]',true);
+  await page.locator("#tp-menu-save").click();await dialog.waitFor({state:"hidden"});
+  assert.equal(await memberButton.isVisible(),true);
   await page.close();
  }
  console.log("Chromium desktop/mobile: Verwaltung expansion, page selection, role revocation, actual admin menu visibility controls, mock save, restore and role filtering passed");

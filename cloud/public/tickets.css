@@ -474,3 +474,15 @@ dialog#editor #entry-form{
  .tp-recent-ticket-meta{display:flex;flex-wrap:wrap;gap:5px;text-align:left}
  .tp-recent-tickets .tp-recent-ticket-toggle{min-height:44px}
 }
+
+.tp-mail-list{display:grid;gap:12px;margin-top:12px}
+.tp-mail-list article,.tp-mail-list .tp-ticket-head>div{min-width:0;overflow-wrap:anywhere}
+.tp-mail-list .tp-ticket-head{flex-wrap:wrap}
+.tp-mail-text p{white-space:pre-wrap;overflow-wrap:anywhere;max-height:45dvh;overflow:auto}
+.tp-mail-list .tp-mail-action{min-height:40px;border:1px solid var(--season-ui-accent-a62,#a76d99)}
+.tp-mail-list .tp-mail-action.subtle{color:var(--season-ui-text,#fff);background:var(--season-ui-raised,#453152)}
+
+[data-view="mailinbox"][hidden]{display:none!important}
+
+html.tp-season-active #tp-exchange-inbox .tp-ticket-actions button.subtle{background:var(--season-raised)!important;color:var(--season-accent)!important;border-color:var(--season-border)!important}
+html.tp-season-active #tp-exchange-inbox .tp-ticket-actions button.subtle:is(:hover,:focus-visible){border-color:var(--season-accent)!important}

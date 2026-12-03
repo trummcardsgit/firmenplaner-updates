@@ -16,6 +16,7 @@ const fixture='<!doctype html><html><head><meta charset="utf-8"><meta name="view
 const js=`import {createTicketCenter} from "/PREFIXtickets.js";
 import {applySeasonDesign} from "/PREFIXseason-design.js";
 import {installCompanySearch} from "/PREFIXcompany-search.js";
+import {createExchangeInbox} from "/PREFIXexchange-inbox.js";
 installCompanySearch(document);
 const fixture={tp_tickets:[
 {id:1,title:"Dringend",description:"- [ ] Prüfen",priority:"urgent",created_at:"2026-12-01T08:00:00Z",status:"open",creator_id:"u",company_id:"c",work_category:"IT"},
@@ -23,8 +24,11 @@ const fixture={tp_tickets:[
 {id:3,title:"Hoch",description:"Beispiel",priority:"high",created_at:"2026-11-30T08:00:00Z",status:"open",creator_id:"u",company_id:"c",work_category:"Softline"},
 {id:4,title:"Normal",description:"Beispiel",priority:"normal",created_at:"2026-12-01T09:00:00Z",status:"open",creator_id:"u",company_id:"c",work_category:"Sonstiges"}],
 tp_companies:[{id:"c",name:"LGH Hippach"},{id:"b",name:"Müller Innsbruck"},...Array.from({length:18},(_,i)=>({id:"long-"+i,name:"Zentrale "+(i+1)+" mit einem sehr langen Firmennamen für die Layoutprüfung"}))],tp_members:[{user_id:"u",active:true,display_name:"Test"}],tp_ticket_events:[{id:1,ticket_id:1,kind:"comment",actor_id:"u",created_at:"2026-12-01T10:00:00Z",message:"  Alte Zeile\\n\\n    - [[b]]Eingerückte Liste[[/b]]\\n<img src=x onerror=alert(1)>"}]};
+const mailRows=[
+ {id:"mail-1",subject:"Etikettendrucker aus Mail",sender:"support@example.test",body:"Bitte prüfen. <img src=x onerror=alert(1)>",company_id:"c",company_name:"LGH Hippach",received_at:"2026-12-03T08:30:00Z",state:"pending"},
+ {id:"mail-2",subject:"Ohne Firmenzuordnung",sender:"unknown@example.test",body:"Dies ist eine Testmail.",received_at:"2026-12-03T08:10:00Z",state:"pending"}];
 window.reads=0;window.calls=[];window.errors=[];window.prefs=null;window.uploads=[];window.failUploadOnce=false;
-const db={storage:{from(bucket){
+const db={functions:{async invoke(name){window.calls.push({fn:name});return {data:{imported:1}}}},storage:{from(bucket){
  if(bucket!=="tp-ticket-attachments")throw Error("Wrong image bucket");
  return {async upload(path,file,opts){if(window.failUploadOnce){window.failUploadOnce=false;return {error:Error("Simulated upload failure")};}window.uploads.push({path,file,opts});return {data:{path}}},
  async list(path){const prefix=path+"/",children=new Map();for(const f of window.uploads){if(!f.path.startsWith(prefix))continue;const rest=f.path.slice(prefix.length),parts=rest.split("/");children.set(parts[0],{name:parts[0],id:parts.length===1?"mock-file":null});}return {data:[...children.values()]};},
@@ -34,13 +38,22 @@ const db={storage:{from(bucket){
  return {select(){return this},eq(){return this},order(){return this},async range(){window.reads++;if(table==="tp_ticket_attachment_index")return {data:window.uploads.map(x=>{const p=x.path.split("/");return {ticket_id:p[0],uploader:p[1],comment_id:p.length===4?p[2]:null,path:x.path,filename:p.at(-1).slice(37),bytes:x.file.size};})};return {data:structuredClone(fixture[table]||[])}}};
  },async rpc(fn,args){
  window.calls.push({fn,args:structuredClone(args)});
+ if(fn==="tp_exchange_inbox_list")return {data:mailRows.filter(m=>m.state===(args.p_archived?"discarded":"pending"))};
+ if(fn==="tp_exchange_inbox_discard"){mailRows.find(m=>m.id===args.p_id).state=args.p_restore?"pending":"discarded";return {data:true};}
+ if(fn==="tp_exchange_inbox_adopt"){mailRows.find(m=>m.id===args.p_id).state="adopted";return {data:18};}
+
  const row=fixture.tp_tickets.find(t=>String(t.id)===String(args.p_ticket));
  if(fn==="tp_create_ticket"){fixture.tp_tickets.push({id:5,title:args.p_title,description:args.p_description,company_id:args.p_company,priority:args.p_priority,work_category:args.p_work_category,status:"open",creator_id:"u",created_at:"2026-12-03T08:00:00Z"});return {data:5};}
  if(fn==="tp_edit_ticket"){Object.assign(row,{title:args.p_title,description:args.p_description,company_id:args.p_company,priority:args.p_priority,work_category:args.p_work_category});return {data:null};}
  if(fn==="tp_add_ticket_comment"){fixture.tp_ticket_events.push({id:2,ticket_id:row.id,kind:"comment",actor_id:"u",created_at:"2026-12-02T10:00:00Z",message:args.p_message});return {data:2};}
  throw Error("Unexpected RPC "+fn);
  }};
-const center=createTicketCenter({db,userId:()=>"u",isAdmin:()=>false,notice(){},fail:e=>window.errors.push(e.message)});
+const center=createTicketCenter({db,userId:()=>"u",isAdmin:()=>false,canOpenMailDraft:()=>!!document.getElementById("tp-exchange-inbox"),notice(){},fail:e=>window.errors.push(e.message)});
+const inbox=createExchangeInbox({document,db,allowed:()=>true,openDraft:center.openMailDraft,notice(){}});
+window.showInbox=async()=>{
+ document.getElementById("content").innerHTML=inbox.page()+center.page("mail-inbox");
+ await inbox.open();
+};
 const mount=async()=>{document.getElementById("content").innerHTML=center.page();await center.open()};
 window.reopen=async()=>{center.reset();center.setMenuVisible(true);await mount()};
 window.theme=palette=>applySeasonDesign(document,palette?{name:"Browser regression",assets:{},palette}:null,"tickets");
@@ -320,6 +333,43 @@ try{
   assert.equal(await card(14).evaluate(el=>el===document.activeElement),true);
   assert.equal(await page.evaluate(()=>window.calls.length),callsBeforeOpen,"Opening never creates or updates a ticket");
   assert.equal(await page.evaluate(()=>window.uploads.length),uploadsBeforeOpen,"Opening never uploads draft attachments");
+  await page.evaluate(()=>window.showInbox());
+  const inbox=page.locator("#tp-exchange-inbox");
+  await inbox.getByRole("button",{name:"Posteingang abrufen"}).click();
+  await page.waitForFunction(()=>window.calls.some(c=>c.fn==="rhtflow-exchange-sync"));
+  await inbox.getByRole("button",{name:"Posteingang abrufen"}).waitFor();
+  await inbox.getByText("1 neue E-Mail(s) als Vorschläge übernommen.",{exact:true}).waitFor();
+
+  const mail=inbox.locator("article").filter({hasText:"Etikettendrucker aus Mail"});
+  const unmatched=inbox.locator("article").filter({hasText:"Ohne Firmenzuordnung"});
+  assert.equal(await mail.getByRole("button").count(),2);
+  assert.match(await mail.textContent(),/LGH Hippach/);
+  assert.match(await unmatched.textContent(),/Firma manuell zuordnen/);
+  assert.equal(await mail.locator("img,script").count(),0);
+  await unmatched.getByRole("button",{name:"Ticket verwerfen"}).click();
+  await unmatched.waitFor({state:"detached"});
+  await inbox.getByRole("button",{name:"Verworfene Vorschläge"}).click();
+  await unmatched.getByRole("button",{name:"Wiederherstellen"}).click();
+  await unmatched.waitFor({state:"detached"});
+  await inbox.getByRole("button",{name:"Offene Vorschläge"}).click();
+  await unmatched.getByRole("button",{name:"Als Ticket übernehmen"}).click();
+  await dialog.waitFor();
+  assert.equal(await dialog.locator('[name="company"]').inputValue(),"");
+  await dialog.getByRole("button",{name:"Abbrechen"}).click();
+  assert.equal(await unmatched.isVisible(),true,"Cancel does not process a mail");
+  await mail.getByRole("button",{name:"Als Ticket übernehmen"}).click();
+  await dialog.waitFor();
+  assert.equal(await dialog.locator('[name="title"]').inputValue(),"Etikettendrucker aus Mail");
+  assert.equal(await dialog.locator('[name="company"]').inputValue(),"c");
+  assert.match(await dialog.locator(".tp-rich-surface").textContent(),/Bitte prüfen/);
+  assert.equal(await dialog.locator(".tp-rich-surface img").count(),0);
+  await dialog.locator('[name="title"]').fill("Etikettendrucker korrigiert");
+  await dialog.locator('[name="work_category"]').selectOption("IT");
+  await dialog.locator('[name="candidate"]').check();
+  await dialog.getByRole("button",{name:"Speichern"}).click();
+  await mail.waitFor({state:"detached"});
+  assert.equal(await page.evaluate(()=>window.calls.find(c=>c.fn==="tp_exchange_inbox_adopt").args.p_title),"Etikettendrucker korrigiert");
+  assert.equal(await page.evaluate(()=>window.calls.filter(c=>c.fn==="tp_exchange_inbox_adopt").length),1);
   assert.deepEqual(await page.evaluate(()=>window.errors),[]);assert.deepEqual(errors,[]);
   console.log("Chromium "+viewport.width+"x"+viewport.height+": responsive create/edit/comment dialogs, complete rounded borders, scrollable form inside rounded shell, no nested editor scrollbars, long text expansion and shrink, clipboard preview/cancel/remove/private save/edit/comment/retry, all sort modes, filter persistence, two palettes, Enter/paste whitespace, safe stored comments anchored company search expandable 3+3 ticket history and opening existing tickets without submission passed");
   await page.close();

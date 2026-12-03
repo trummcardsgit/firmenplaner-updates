@@ -1,4 +1,4 @@
-export const menuItems=Object.freeze({dashboard:"Übersicht",career:"Karriere",tickets:"Tickets",statistics:"Statistikcenter",inventory:"Inventar",tasks:"Aufgaben",notes:"Notizen",solutions:"Lösungen",projects:"Projekte",documents:"Word-Dokumente",companies:"Firmen",devices:"IT-Geräteverwaltung",admin:"Benutzerverwaltung",settings:"Einstellungen"});
+export const menuItems=Object.freeze({dashboard:"Übersicht",career:"Karriere",tickets:"Tickets",mailinbox:"E-Mail-Eingang",statistics:"Statistikcenter",inventory:"Inventar",tasks:"Aufgaben",notes:"Notizen",solutions:"Lösungen",projects:"Projekte",documents:"Word-Dokumente",companies:"Firmen",devices:"IT-Geräteverwaltung",admin:"Benutzerverwaltung",settings:"Einstellungen"});
 export const memberMenu=Object.freeze(['tickets','dashboard','tasks','notes','solutions','projects','companies','devices','career','inventory']);
 const defaults=[...memberMenu,...Object.keys(menuItems).filter(k=>!memberMenu.includes(k))];
 export const ticketMenuItems=Object.freeze({all:"All Tickets",open:"Open Tickets",my:"My Tickets"});
@@ -15,9 +15,9 @@ const clean=a=>[...new Set((Array.isArray(a)?a:[]).filter(k=>typeof k==="string"
 export function normalizeMenu(value={}){
  return {menu_order:[...new Set([...clean(value?.menu_order),...defaults])],hidden_items:clean(value?.hidden_items),ticket_order:normalizeTicketOrder(value?.ticket_order)};
 }
-export function allowedMenu(key,isAdmin){return Object.hasOwn(menuItems,key)&&(isAdmin===true||memberMenu.includes(key));}
-// Personal visibility is not an authorization check. Members retain their role-defined menu.
-export function visibleMenu(value,isAdmin){const p=normalizeMenu(value),hidden=new Set(isAdmin===true?p.hidden_items:[]);return p.menu_order.filter(k=>allowedMenu(k,isAdmin)&&!hidden.has(k));}
+export function allowedMenu(key,isAdmin){if(key==="mailinbox")return globalThis.TRUMMPLANER_CONFIG?.staging===true&&globalThis.TRUMMPLANER_CONFIG?.supabaseUrl==="https://cpycfxolqpidfjbhhsmr.supabase.co";return Object.hasOwn(menuItems,key)&&(isAdmin===true||memberMenu.includes(key));}
+// Hiding affects the user’s menu only, never the permissions of their role.
+export function visibleMenu(value,isAdmin){const p=normalizeMenu(value),hidden=new Set(p.hidden_items);return p.menu_order.filter(k=>allowedMenu(k,isAdmin)&&!hidden.has(k));}
 export function moveMenu(value,key,direction,isAdmin){
  const p=normalizeMenu(value),allowed=p.menu_order.filter(k=>allowedMenu(k,isAdmin)),i=allowed.indexOf(key),j=i+direction;
  if(i<0||j<0||j>=allowed.length||![-1,1].includes(direction))return p;
@@ -89,16 +89,16 @@ export function createMenuEditor({document,db,userId,isAdmin,onSaved,onError}){
  let draft=normalizeMenu(),owner=null,busy=false,epoch=0,ticketOnly=false;
  function draw(){
   rows.replaceChildren();
-  const admin=isAdmin()===true,allowed=topMenu(draft,admin),hidden=new Set(admin?draft.hidden_items:[]);
-  const help=document.getElementById("tp-menu-help");if(help)help.textContent=admin?"Sortiere dein Menü per Pfeiltasten oder Drag & Drop. Entferne Häkchen, um Haupt- oder Untermenüpunkte auszublenden. Du kannst alles jederzeit wieder einblenden. Die Auswahl gilt auf allen Geräten.":"Sortiere dein Menü per Pfeiltasten oder Drag & Drop. Die sichtbaren Menüpunkte werden durch deine Rolle bestimmt. Die Reihenfolge gilt auf allen Geräten.";
-  function toggle(keys,show,selector){if(busy||isAdmin()!==true)return;const next=new Set(draft.hidden_items);for(const k of keys){if(show)next.delete(k);else next.add(k);}draft.hidden_items=[...next];draw();rows.querySelector(selector)?.focus();}
+  const admin=isAdmin()===true,allowed=topMenu(draft,admin),hidden=new Set(draft.hidden_items);
+  const help=document.getElementById("tp-menu-help");if(help)help.textContent="Sortiere dein Menü per Pfeiltasten oder Drag & Drop. Entferne Häkchen, um erlaubte Menüpunkte auszublenden. Über „Menü anpassen“ kannst du sie jederzeit wieder einblenden. Die Auswahl gilt auf allen Geräten.";
+  function toggle(keys,show,selector){if(busy||!owner||owner!==userId())return;const next=new Set(draft.hidden_items);for(const k of keys){if(!allowedMenu(k,isAdmin()))continue;if(show)next.delete(k);else next.add(k);}draft.hidden_items=[...next];draw();rows.querySelector(selector)?.focus();}
   for(const [i,key] of allowed.entries()){
    const row=document.createElement("div");row.className="tp-menu-row";row.dataset.menuKey=key;
    const label=document.createElement("span");label.textContent=topLabel(key);
    const views=groupViews(key).filter(v=>allowedMenu(v,admin)),count=views.filter(v=>!hidden.has(v)).length;
-   const checkLabel=document.createElement("label"),check=document.createElement("input");check.type="checkbox";check.checked=count===views.length;check.indeterminate=count>0&&count<views.length;check.disabled=busy||!admin;check.dataset.menuVisibility=key;check.setAttribute("aria-label",topLabel(key)+" anzeigen");
+   const checkLabel=document.createElement("label"),check=document.createElement("input");check.type="checkbox";check.checked=count===views.length;check.indeterminate=count>0&&count<views.length;check.disabled=busy;check.dataset.menuVisibility=key;check.setAttribute("aria-label",topLabel(key)+" anzeigen");
    check.onchange=()=>toggle(views,check.checked,'[data-menu-visibility="'+key+'"]');
-   checkLabel.append(check,document.createTextNode(admin?(check.indeterminate?"Teilweise":"Anzeigen"):"Sichtbar · Rolle"));
+   checkLabel.append(check,document.createTextNode(check.indeterminate?"Teilweise":"Anzeigen"));
    row.classList.toggle("tp-menu-row-hidden",count===0);
    const controls=document.createElement("div");controls.className="tp-menu-move";
    for(const [dir,symbol,word] of [[-1,"↑","nach oben"],[1,"↓","nach unten"]]){
@@ -110,7 +110,7 @@ export function createMenuEditor({document,db,userId,isAdmin,onSaved,onError}){
    row.ondragover=e=>{if(!busy)e.preventDefault();};
    row.ondrop=e=>{e.preventDefault();if(busy)return;const from=e.dataTransfer.getData("text/plain");const visible=topMenu(draft,isAdmin());if(from===key||!visible.includes(from))return;const order=visible.filter(k=>k!==from);const rect=row.getBoundingClientRect();order.splice(order.indexOf(key)+(e.clientY>rect.top+rect.height/2?1:0),0,from);draft=orderedGroups(draft,order);draw();};
    row.append(label,checkLabel,controls);
-   if(admin&&menuGroups[key]){
+   if(menuGroups[key]){
     const children=document.createElement("div");children.className="tp-menu-children";
     for(const view of views){
      const child=document.createElement("label"),input=document.createElement("input");
