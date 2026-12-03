@@ -13,9 +13,20 @@ export function applyTicketOrder(document,order){
 }
 const clean=a=>[...new Set((Array.isArray(a)?a:[]).filter(k=>typeof k==="string"&&Object.hasOwn(menuItems,k)))];
 export function normalizeMenu(value={}){
- return {menu_order:[...new Set([...clean(value?.menu_order),...defaults])],hidden_items:clean(value?.hidden_items),ticket_order:normalizeTicketOrder(value?.ticket_order)};
+ const order=clean(value?.menu_order);
+ // Put a newly enabled Inbox beside Tickets without changing a saved Inbox position.
+ if(!order.includes("mailinbox")){const tickets=order.indexOf("tickets");if(tickets>=0)order.splice(tickets+1,0,"mailinbox");else order.push(...(order.length?[]:["tickets"]),"mailinbox");}
+ return {menu_order:[...new Set([...order,...defaults])],hidden_items:clean(value?.hidden_items),ticket_order:normalizeTicketOrder(value?.ticket_order)};
 }
-export function allowedMenu(key,isAdmin){if(key==="mailinbox")return globalThis.TRUMMPLANER_CONFIG?.staging===true&&globalThis.TRUMMPLANER_CONFIG?.supabaseUrl==="https://cpycfxolqpidfjbhhsmr.supabase.co";return Object.hasOwn(menuItems,key)&&(isAdmin===true||memberMenu.includes(key));}
+export function allowedMenu(key,isAdmin){
+ if(key==="mailinbox"){
+  const cfg=globalThis.TRUMMPLANER_CONFIG;
+  return cfg?.staging===true
+   ?cfg.supabaseUrl==="https://cpycfxolqpidfjbhhsmr.supabase.co"
+   :cfg?.supabaseUrl==="https://ilmwoapvcluoravpsrjv.supabase.co";
+ }
+ return Object.hasOwn(menuItems,key)&&(isAdmin===true||memberMenu.includes(key));
+}
 // Hiding affects the user’s menu only, never the permissions of their role.
 export function visibleMenu(value,isAdmin){const p=normalizeMenu(value),hidden=new Set(p.hidden_items);return p.menu_order.filter(k=>allowedMenu(k,isAdmin)&&!hidden.has(k));}
 export function moveMenu(value,key,direction,isAdmin){

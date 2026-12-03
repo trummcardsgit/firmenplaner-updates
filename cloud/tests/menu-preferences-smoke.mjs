@@ -124,7 +124,7 @@ applyMenu(doc,saved,true,"dashboard");assert.equal(visibleMenu(saved,true).lengt
 applyMenu(doc,savedHidden,false,"dashboard");assert.equal(doc.querySelector('#nav [data-view="tickets"]').hidden,true);assert.equal(doc.querySelector('#nav [data-menu-group="management"]').hidden,true);
 console.log("Admin personal menu: main and child visibility, partial groups, persisted preferences, recovery when all hidden, reset, unchanged role authorization and member menu passed");
 
-// The pilot is visible only to TEST admins, regardless of UI preference.
+// Configured environments expose Inbox to both roles; unknown projects do not.
 assert.equal(allowedMenu("mailinbox",true),false);
 globalThis.TRUMMPLANER_CONFIG={staging:true,supabaseUrl:"https://cpycfxolqpidfjbhhsmr.supabase.co"};
 assert.equal(allowedMenu("mailinbox",false),true);
@@ -149,4 +149,20 @@ applyMenu(doc,{},true,"mailinbox");
 for(const selector of ['#nav [data-view="mailinbox"]','.bottom-nav [data-view="mailinbox"]'])assert.equal(doc.querySelector(selector).hidden,false);
 globalThis.TRUMMPLANER_CONFIG={staging:true,supabaseUrl:"https://wrong.example"};
 assert.equal(allowedMenu("mailinbox",true),false);
+const productionConfig=readFileSync(new URL("../public/config.js",import.meta.url),"utf8");
+const configWindow={};
+new Function("window",productionConfig)(configWindow);
+globalThis.TRUMMPLANER_CONFIG=configWindow.TRUMMPLANER_CONFIG;
+assert.equal(allowedMenu("mailinbox",false),true,"The actual production config must show Inbox for members");
+assert.equal(allowedMenu("mailinbox",true),true);
+assert.equal(allowedMenu("admin",false),false);
+const legacy={menu_order:["dashboard","tickets","companies"],hidden_items:["notes"]};
+assert.deepEqual(normalizeMenu(legacy).menu_order.slice(0,4),["dashboard","tickets","mailinbox","companies"]);
+assert.deepEqual(normalizeMenu({menu_order:["dashboard","mailinbox","tickets"]}).menu_order.slice(0,3),["dashboard","mailinbox","tickets"]);
+applyMenu(doc,legacy,false,"dashboard");
+for(const root of ["#nav",".bottom-nav"])assert.equal(doc.querySelector(root+' > [data-view="mailinbox"]').hidden,false);
+applyMenu(doc,{...legacy,hidden_items:["mailinbox"]},false,"dashboard");
+for(const root of ["#nav",".bottom-nav"])assert.equal(doc.querySelector(root+' > [data-view="mailinbox"]').hidden,true);
+globalThis.TRUMMPLANER_CONFIG={...configWindow.TRUMMPLANER_CONFIG,staging:true};
+assert.equal(allowedMenu("mailinbox",false),false,"TEST cannot select the production Inbox");
 delete globalThis.TRUMMPLANER_CONFIG;
