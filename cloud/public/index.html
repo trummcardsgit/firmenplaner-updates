@@ -105,7 +105,19 @@ html[data-startup-pending] body>:not(#tp-startup-screen){visibility:hidden!impor
   <div id="tp-project-tasks"></div>
  </div>
  <div class="panel" style="margin-top:18px"><h3>Projektdateien und Word-Dokumente</h3><div id="tp-project-attachments"></div></div>
- <div class="modal-actions tp-project-actions"><button id="tp-project-delete" type="button" class="subtle danger" title="Dieses Projekt löschen">Projekt löschen</button><button type="button" class="subtle" data-close>Schließen</button><button id="tp-project-save" type="button" class="primary">Projekt speichern</button></div>
+ <div class="modal-actions tp-project-actions"><div id="tp-project-share-slot"></div><button id="tp-project-delete" type="button" class="subtle danger" title="Dieses Projekt löschen">Projekt löschen</button><button type="button" class="subtle" data-close>Schließen</button><button id="tp-project-save" type="button" class="primary">Projekt speichern</button></div>
+</dialog>
+
+<dialog id="tp-project-share-dialog" class="tp-ticket-dialog" aria-labelledby="tp-project-share-title">
+ <form id="tp-project-share-form">
+  <h2 id="tp-project-share-title">Projekt teilen</h2>
+  <p><strong id="tp-project-share-name"></strong></p>
+  <p>Ausgewählte Mitarbeiter können Projektdateien öffnen, neue Dateien anhängen und Aufgaben erstellen und bearbeiten.</p>
+  <label>Mitarbeiter suchen<input id="tp-project-share-search" type="search" autocomplete="off"></label>
+  <div id="tp-project-share-members" class="tp-project-share-members" role="group" aria-label="Mitarbeiter auswählen"></div>
+  <p id="tp-project-share-count" role="status"></p><p id="tp-project-share-error" role="alert"></p>
+  <div class="modal-actions"><button type="button" class="subtle" id="tp-project-share-cancel">Abbrechen</button><button type="submit" class="primary" id="tp-project-share-save" disabled>Freigabe speichern</button></div>
+ </form>
 </dialog>
 
 <dialog id="tp-project-delete-dialog" class="tp-project-delete-dialog" aria-labelledby="tp-project-delete-title" aria-modal="true">

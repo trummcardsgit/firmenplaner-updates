@@ -281,7 +281,7 @@ async function load(){
  if(state.user?.id!==loadingUser)return;
  render();memberAvatars.refresh();
 }
-function showApp(user){if(state.user?.id!==user?.id){$("content").replaceChildren();mailInbox.reset();state.view="dashboard";state.search="";state.filter="all";state.solutionCategory="";state.isAdmin=false;state.entries=[];state.companies=[];state.solutions=[];state.members=[];state.invites=[];state.inviteLink=null;state.gameProfile=null;state.gameEvents=[];state.ticketAwards=[];ticketAchievementItems=null;state.closedTickets=0;state.pushSubs=[];document.querySelectorAll('[data-view="admin"]').forEach(b=>b.hidden=true);ticketCenter.reset();devices.reset();companyEditor.reset();challengeRequest++;battlePass=null;challengeReady=false;inventory=[];inventoryReady=false;inventoryBusy=false;inventoryCategory="auto";inventorySeason="all";testArt=null;testArtLoaded=false;testArtBusy=false;applyPremiumArt(document,null);applyEquipment(document,[]);adminCenter.reset();seasonAdmin.reset();bpSeasonAdmin.reset();prestigeAdmin.reset();prestigeRequest++;prestigeState={revision:null,icons:{}};resetShowcases();menuEditor.reset();cardViewer.reset();profile.reset();memberAvatars.reset();memberCosmetics.reset();profileRankReady=false;menuRevision++;menuPrefs=normalizeMenu();menuReady=false;resetMenuGroups(document);applyMenu(document,menuPrefs,false,"dashboard");trophyItems=[];trophyError=false;trophyFilter="all";trophyCategory="all";document.getElementById("tp-trophy-popup")?.remove()}state.user=user||null;readTrophyPrefs();$("auth").classList.toggle("hidden",!!user);$("app").classList.toggle("hidden",!user);if(user){profile.render();const initialLoad=load().catch(fail);startupScreen?.waitForView(initialLoad);}else{startupScreen?.clearView();state.companies=[];state.entries=[];state.isAdmin=false;state.invites=[];state.inviteLink=null;state.solutions=[];state.members=[];state.ticketAwards=[];ticketAchievementItems=null;state.closedTickets=0;state.pushSubs=[];state.gameProfile=null;state.gameEvents=[];}}
+function showApp(user){if(state.user?.id!==user?.id){$("content").replaceChildren();mailInbox.reset();state.view="dashboard";state.search="";state.filter="all";state.solutionCategory="";state.isAdmin=false;state.entries=[];state.companies=[];state.solutions=[];state.members=[];state.invites=[];state.inviteLink=null;state.gameProfile=null;state.gameEvents=[];state.ticketAwards=[];ticketAchievementItems=null;state.closedTickets=0;state.pushSubs=[];document.querySelectorAll('[data-view="admin"]').forEach(b=>b.hidden=true);ticketCenter.reset();devices.reset();companyEditor.reset();features.reset();challengeRequest++;battlePass=null;challengeReady=false;inventory=[];inventoryReady=false;inventoryBusy=false;inventoryCategory="auto";inventorySeason="all";testArt=null;testArtLoaded=false;testArtBusy=false;applyPremiumArt(document,null);applyEquipment(document,[]);adminCenter.reset();seasonAdmin.reset();bpSeasonAdmin.reset();prestigeAdmin.reset();prestigeRequest++;prestigeState={revision:null,icons:{}};resetShowcases();menuEditor.reset();cardViewer.reset();profile.reset();memberAvatars.reset();memberCosmetics.reset();profileRankReady=false;menuRevision++;menuPrefs=normalizeMenu();menuReady=false;resetMenuGroups(document);applyMenu(document,menuPrefs,false,"dashboard");trophyItems=[];trophyError=false;trophyFilter="all";trophyCategory="all";document.getElementById("tp-trophy-popup")?.remove()}state.user=user||null;readTrophyPrefs();$("auth").classList.toggle("hidden",!!user);$("app").classList.toggle("hidden",!user);if(user){profile.render();const initialLoad=load().catch(fail);startupScreen?.waitForView(initialLoad);}else{startupScreen?.clearView();state.companies=[];state.entries=[];state.isAdmin=false;state.invites=[];state.inviteLink=null;state.solutions=[];state.members=[];state.ticketAwards=[];ticketAchievementItems=null;state.closedTickets=0;state.pushSubs=[];state.gameProfile=null;state.gameEvents=[];}}
 async function login(){
  const emailField=$("login-email"),passwordField=$("login-password");
  if(!emailField.reportValidity()||!passwordField.reportValidity())return;
@@ -428,7 +428,7 @@ function row(e){let meta=chip(company(e.company_id),"gold")+chip(e.kind==="note"
 if(e.kind==="task"&&e.project_id)meta+=chip("📁 "+features.projectName(e.project_id),"");
 if(e.kind==="task")meta+=chip(e.status==="done"?"Erledigt":overdue(e)?"Überfällig":"Offen",e.status==="done"?"green":overdue(e)?"red":"");
 if(e.priority==="high")meta+=chip("Dringend","red");
-return '<article class="item"><div class="meta">'+meta+"</div><h3>"+esc(e.title)+"</h3>"+(e.description?'<div class="tp-rich-content tp-entry-description">'+entryTextHtml(e.description)+"</div>":"")+'<div class="meta">'+(e.due_at?"<span>📅 Fällig: "+esc(fmt(e.due_at))+"</span>":"")+(e.remind_at?"<span>🔔 Erinnerung: "+esc(fmt(e.remind_at))+"</span>":"")+'</div><div class="actions"><button data-edit="'+e.id+'">Bearbeiten / Dateien</button>'+(e.kind==="note"?'<button data-convert="'+e.id+'">Als Aufgabe</button>':'<button data-status="'+e.id+'">'+(e.status==="done"?"Wieder öffnen":"Erledigen")+"</button>")+'<button class="danger" data-delete="'+e.id+'">Löschen</button></div></article>';}
+return '<article class="item"><div class="meta">'+meta+"</div><h3>"+esc(e.title)+"</h3>"+(e.description?'<div class="tp-rich-content tp-entry-description">'+entryTextHtml(e.description)+"</div>":"")+'<div class="meta">'+(e.due_at?"<span>📅 Fällig: "+esc(fmt(e.due_at))+"</span>":"")+(e.remind_at?"<span>🔔 Erinnerung: "+esc(fmt(e.remind_at))+"</span>":"")+'</div><div class="actions"><button data-edit="'+e.id+'">Bearbeiten / Dateien</button>'+(e.kind==="note"?'<button data-convert="'+e.id+'">Als Aufgabe</button>':'<button data-status="'+e.id+'">'+(e.status==="done"?"Wieder öffnen":"Erledigen")+"</button>")+(!isColleagueTask(e)?'<button class="danger" data-delete="'+e.id+'">Löschen</button>':"")+'</div></article>';}
 function list(items,empty){return items.length?items.map(row).join(""):'<div class="empty">'+esc(empty||"Keine Einträge vorhanden.")+"</div>";}
 function metric(t,n,h){return '<div class="metric '+(h||"")+'"><strong>'+n+"</strong><span>"+esc(t)+"</span></div>";}
 async function refreshCareerChallenges(uid){
@@ -562,15 +562,22 @@ const taskProjectSelector=createTaskProjectSelector({
  projectSelect:$("entry-project"),
  projectField:$("entry-project-field"),
  hint:$("entry-project-hint"),
- ownerId:()=>state.user?.id,
  submitButton:$("entry-form").querySelector('button.primary'),
  onError:fail
 });
 const duePresets=installDueDatePresets(document);
 const entryTextEditor=createEntryTextEditor($("entry-rich-editor"),$("entry-description"));
+let taskEditorVersion=null;
+const isColleagueTask=e=>!!e?.project_id&&e.kind==="task"&&e.owner_id!==state.user?.id;
+async function saveColleagueTask(e,values){
+ const r=await db.rpc("tp_project_edit_task",{p_entry:e.id,p_expected:e.updated_at,p_title:values.title,p_description:values.description,p_priority:values.priority,p_status:values.status,p_work_category:values.work_category,p_due_at:values.due_at});
+ if(r.error)throw r.error;
+ if(r.data!==e.id)throw Error("Aufgabe konnte nicht gespeichert werden.");
+}
 function openEntry(e){
  if(!state.companies.length){nav("companies");notice("Bitte zuerst eine Firma anlegen.");return;}
  const x=e||{};
+ taskEditorVersion=x.id?{id:x.id,updatedAt:x.updated_at}:null;
  $("entry-id").value=x.id||"";
  $("entry-kind").value=x.kind||(state.view==="notes"?"note":"task");
  $("entry-category").value=validWorkCategory(x.work_category)?x.work_category:"";
@@ -579,7 +586,10 @@ function openEntry(e){
  entryTextEditor.open(x.description);
  $("entry-company").innerHTML=state.companies.map(c=>'<option value="'+c.id+'">'+esc(c.name)+"</option>").join("");
  $("entry-company").value=x.company_id||state.companies[0].id;
- taskProjectSelector.refresh(x.project_id||"");
+ const teammate=isColleagueTask(x)&&!!x.id;
+ for(const key of ["entry-company","entry-kind","entry-remind"])$(key).disabled=teammate;
+ if($("entry-remind").closest("label"))$("entry-remind").closest("label").hidden=teammate;
+ taskProjectSelector.refresh(x.project_id||"",teammate);
  $("entry-priority").value=x.priority||"normal";
  $("entry-status").value=x.status||"open";
  $("entry-due").value=inDate(x.due_at);
@@ -640,10 +650,11 @@ if(b.dataset.solutionDelete){
  return;
 }
 if(b.dataset.companyDelete){const c=state.companies.find(x=>x.id===b.dataset.companyDelete);if(!state.isAdmin||!c||!confirm("Gemeinsame Firma "+c.name+" löschen? Nur unbenutzte Firmen können gelöscht werden."))return;const {data,error}=await db.from("tp_companies").delete().eq("id",c.id).select("id");if(error?.code==="23503")return notice("Firma wird noch in Aufgaben, Projekten oder Tickets verwendet und kann nicht gelöscht werden.");if(error)throw error;if(!data?.length)return notice("Firma konnte nicht gelöscht werden.");return await load();}
-if(b.dataset.delete){if(!confirm("Diesen Eintrag endgültig löschen?"))return;const {error}=await db.from("tp_entries").delete().eq("id",b.dataset.delete);if(error)throw error;return await load();}
+if(b.dataset.delete){if(!state.entries.some(e=>e.id===b.dataset.delete&&e.owner_id===state.user?.id))return;if(!confirm("Diesen Eintrag endgültig löschen?"))return;const {error}=await db.from("tp_entries").delete().eq("id",b.dataset.delete);if(error)throw error;return await load();}
 if(b.dataset.status){
  const x=state.entries.find(e=>e.id===b.dataset.status);
  if(!x)return;
+ if(isColleagueTask(x)){await saveColleagueTask(x,{...x,status:x.status==="done"?"open":"done"});await load();notice("Projektaufgabe aktualisiert.");return;}
  if(x.status!=="done")return openResolution(x);
  const {error}=await db.from("tp_entries").update({status:"open",updated_at:new Date().toISOString()}).eq("id",x.id);
  if(error)throw error;
@@ -750,7 +761,7 @@ $("solution-form").addEventListener("submit",async event=>{
  finally{submit.disabled=false;}
 });
 // Company form is handled by createCompanyEditor.
-$("entry-form").addEventListener("submit",async event=>{event.preventDefault();const description=entryTextEditor.read();if(description===null)return;const lastXpEventId=state.gameEvents[0]?.id||0;const id=$("entry-id").value,kind=$("entry-kind").value,values={owner_id:state.user.id,company_id:$("entry-company").value,title:$("entry-title").value.trim(),description,priority:$("entry-priority").value,status:$("entry-status").value,kind,work_category:kind==="task"?$("entry-category").value:null,project_id:kind==="task"?($("entry-project").value||null):null,due_at:kind==="note"?null:iso($("entry-due").value),remind_at:kind==="note"?null:iso($("entry-remind").value),reminder_sent_at:null,updated_at:new Date().toISOString()};if(kind==="task"&&!validWorkCategory(values.work_category))return notice("Bitte eine Kategorie auswählen.");if(values.remind_at&&!values.due_at)return notice("Bitte einen Fälligkeitstermin auswählen.");try{const r=id?await db.from("tp_entries").update(values).eq("id",id):await db.from("tp_entries").insert(values);if(r.error)throw r.error;$("editor").close();await load();if(kind==="task"&&values.status==="done")showTaskXp(id||state.gameEvents[0]?.entry_id,lastXpEventId);notice("Eintrag gespeichert.");}catch(e){fail(e)}});
+$("entry-form").addEventListener("submit",async event=>{event.preventDefault();const description=entryTextEditor.read();if(description===null||taskProjectSelector.pending)return;const lastXpEventId=state.gameEvents[0]?.id||0;const id=$("entry-id").value,kind=$("entry-kind").value,values={owner_id:state.user.id,company_id:$("entry-company").value,title:$("entry-title").value.trim(),description,priority:$("entry-priority").value,status:$("entry-status").value,kind,work_category:kind==="task"?$("entry-category").value:null,project_id:kind==="task"?($("entry-project").value||null):null,due_at:kind==="note"?null:iso($("entry-due").value),remind_at:kind==="note"?null:iso($("entry-remind").value),reminder_sent_at:null,updated_at:new Date().toISOString()};if(kind==="task"&&!validWorkCategory(values.work_category))return notice("Bitte eine Kategorie auswählen.");if(values.remind_at&&!values.due_at)return notice("Bitte einen Fälligkeitstermin auswählen.");try{const current=id?state.entries.find(e=>e.id===id):null;if(id&&!current)throw Error("Der Eintrag ist nicht mehr verfügbar.");const teammate=isColleagueTask(current);if(teammate){if(taskEditorVersion?.id!==id)throw Error("Bitte Aufgabe erneut öffnen.");await saveColleagueTask({...current,updated_at:taskEditorVersion.updatedAt},values);}else{const r=id?await db.from("tp_entries").update(values).eq("id",id).select("id").single():await db.from("tp_entries").insert(values);if(r.error)throw r.error;}$("editor").close();await load();if(!teammate&&kind==="task"&&values.status==="done")showTaskXp(id||state.gameEvents[0]?.entry_id,lastXpEventId);notice("Eintrag gespeichert.");}catch(e){fail(e)}});
 window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();installPrompt=e;});
 window.addEventListener("appinstalled",()=>{installPrompt=null;notice("RHTFLOW installiert.");});
 const pushEndpoint=cfg.supabaseUrl+"/functions/v1/tp-background-push";

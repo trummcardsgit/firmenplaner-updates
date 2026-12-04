@@ -1,14 +1,14 @@
 // Loads project choices directly from Supabase whenever a task is opened or its company changes.
 // Avoids stale state.projects snapshots (for example after creating projects in another tab).
 export function createTaskProjectSelector({
- db,companySelect,kindSelect,projectSelect,projectField,hint,ownerId,submitButton,onError
+ db,companySelect,kindSelect,projectSelect,projectField,hint,submitButton,onError
 }){
  let activeRequest=0;
  const esc=x=>String(x??"").replace(/[&<>"']/g,c=>({
   "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
  }[c]));
  const placeholder='<option value="">Ohne Projekt</option>';
- async function refresh(selectedProject=""){
+ async function refresh(selectedProject="",locked=false){
   const request=++activeRequest;
   const kind=kindSelect.value;
   const companyId=companySelect.value;
@@ -33,7 +33,6 @@ export function createTaskProjectSelector({
   try{
    const builder=db.from("tp_projects")
     .select("id,name,company_id")
-    .eq("owner_id",ownerId())
     .eq("company_id",companyId)
     .order("name",{ascending:true});
    const {data,error}=await builder;
@@ -55,7 +54,8 @@ export function createTaskProjectSelector({
    }
    const chosen=items.some(p=>p.id===selectedProject)?selectedProject:"";
    projectSelect.value=chosen;
-   projectSelect.disabled=false;
+   projectSelect.disabled=locked;
+   if(locked&&!chosen)hint.textContent="Kein Zugriff mehr auf dieses Projekt.";
    return items;
   }catch(error){
    if(request!==activeRequest)return [];

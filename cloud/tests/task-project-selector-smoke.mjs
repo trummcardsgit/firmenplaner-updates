@@ -40,7 +40,7 @@ const select=createTaskProjectSelector({
 const first=select.refresh();
 assert.equal($("entry-project").disabled,true);
 assert.equal($("entry-form").querySelector("button.primary").disabled,true);
-assert.equal(tasks[0].filters.owner_id,owner);
+assert.equal(tasks[0].filters.owner_id,undefined,"RLS returns owned and shared projects");
 assert.equal(tasks[0].filters.company_id,firmaA);
 tasks[0].resolve({data:[{id:pA,name:"Serverumstellung",company_id:firmaA}]});
 await first;

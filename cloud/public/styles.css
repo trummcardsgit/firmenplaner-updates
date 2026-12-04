@@ -602,3 +602,13 @@ dialog.tp-project-delete-dialog::backdrop{background:var(--season-ui-background-
 .tp-work-category-softline{border-color:var(--season-ui-secondary,#d3a9ed)}.tp-work-category-it{border-color:var(--season-ui-info,#65b8ef)}.tp-work-category-sonstiges{border-color:var(--season-ui-muted,#a7a4ad)}
 #entry-category-field[hidden]{display:none!important}
 #solution-category-filter{min-width:170px}
+
+.actions button.tp-project-share,.tp-project-actions button.tp-project-share{display:inline-flex;align-items:center;gap:.45rem;color:var(--season-ui-accent,#ee9ed5);border:1px solid var(--season-ui-accent,#ee9ed5);background:var(--season-ui-raised,#30203f)}
+.actions button.tp-project-share:hover,.tp-project-actions button.tp-project-share:hover{color:var(--season-ui-text,#fff);border-color:var(--season-ui-accent,#ee9ed5)}
+.tp-project-share svg{width:1.15rem;height:1.15rem;flex:none}
+.tp-project-share-members{max-height:min(34vh,20rem);overflow:auto;border:1px solid var(--season-ui-border,#795a8c);border-radius:.5rem;padding:.3rem}
+#tp-project-share-dialog label.tp-project-share-choice{display:flex;align-items:center;gap:.65rem;min-height:38px;padding:.3rem .6rem;overflow-wrap:anywhere}
+.tp-project-share-choice input{width:auto;accent-color:var(--season-ui-accent,#ee9ed5)}
+#tp-project-share-dialog p{margin:0}
+#tp-project-share-error:empty,#tp-project-share-slot:empty{display:none}
+#tp-project-dialog .tp-editor-toolbar[hidden]{display:none}

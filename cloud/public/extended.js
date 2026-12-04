@@ -10,6 +10,61 @@ export function createFeatures({db,state,esc,fmt,notice,fail,refresh,company,ope
  const $=id=>document.getElementById(id);
  const viewState={taskCompany:"",taskProject:"",projectCompany:"",project:null,doc:null};
  const id=()=>state.user?.id;
+ const shareIcon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M8.7 10.7l6.6-4.1m-6.6 6.7 6.6 4.1"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="5" r="3"/><circle cx="18" cy="19" r="3"/></svg>';
+ const shareButton=key=>'<button type="button" class="tp-project-share" data-project-share="'+esc(key)+'">'+shareIcon+'<span>Teilen</span></button>';
+ const owns=row=>!!id()&&row?.owner_id===id();
+ let shareState=null,shareEpoch=0;
+ function clearShare(){
+  shareEpoch++;shareState=null;
+  const dialog=$("tp-project-share-dialog");if(dialog?.open)dialog.close();
+  $("tp-project-share-members")?.replaceChildren();
+ }
+ function drawShare(){
+  if(!shareState)return;
+  const {chosen,options}=shareState,search=$("tp-project-share-search").value.trim().toLocaleLowerCase("de");
+  const box=$("tp-project-share-members");box.replaceChildren();
+  const shown=options.filter(m=>m.name.toLocaleLowerCase("de").includes(search));
+  for(const m of shown){
+   const label=document.createElement("label");label.className="tp-project-share-choice";
+   const input=document.createElement("input");input.type="checkbox";input.value=m.id;input.checked=chosen.has(m.id);
+   input.addEventListener("change",()=>{if(input.checked)chosen.add(m.id);else chosen.delete(m.id);$("tp-project-share-count").textContent=chosen.size+" ausgewählt";});
+   label.append(input,document.createTextNode(m.name));box.append(label);
+  }
+  if(!shown.length)box.textContent=search?"Keine Mitarbeiter gefunden.":"Keine aktiven Mitarbeiter verfügbar.";
+  $("tp-project-share-count").textContent=chosen.size+" ausgewählt";
+ }
+ async function openShare(key){
+  const project=validProjects().find(p=>p.id===key);
+  if(!owns(project))return;
+  const user=id(),epoch=++shareEpoch,dialog=$("tp-project-share-dialog");
+  shareState=null;$("tp-project-share-name").textContent=project.name;
+  $("tp-project-share-search").value="";$("tp-project-share-count").textContent="";
+  $("tp-project-share-members").textContent="Freigabe wird geladen …";
+  $("tp-project-share-error").textContent="";$("tp-project-share-save").disabled=true;
+  if(!dialog.open)dialog.showModal();
+  try{
+   const r=await db.rpc("tp_project_share_members",{p_project:key});
+   if(!dialog.open||id()!==user||epoch!==shareEpoch)return;
+   if(r.error)throw r.error;
+   const original=Array.isArray(r.data)?r.data:[];
+   const options=(state.members||[]).filter(m=>m.active&&m.user_id!==user).map(m=>({id:m.user_id,name:m.display_name||"Mitarbeiter ohne Namen"})).sort((a,b)=>a.name.localeCompare(b.name,"de"));
+   shareState={key,user,original,options,chosen:new Set(original.filter(x=>options.some(m=>m.id===x)))};
+   drawShare();$("tp-project-share-save").disabled=false;
+  }catch(error){if(dialog.open&&id()===user&&epoch===shareEpoch)$("tp-project-share-error").textContent=error.message||"Freigabe konnte nicht geladen werden.";}
+ }
+ async function saveShare(event){
+  event.preventDefault();
+  const current=shareState,epoch=shareEpoch,button=$("tp-project-share-save");
+  if(!current||current.user!==id()||button.disabled)return;
+  button.disabled=true;$("tp-project-share-error").textContent="";
+  try{
+   const r=await db.rpc("tp_project_share_members",{p_project:current.key,p_members:[...current.chosen],p_expected:current.original});
+   if(epoch!==shareEpoch||current.user!==id())return;
+   if(r.error)throw r.error;
+   clearShare();notice(current.chosen.size?"Projektfreigabe gespeichert.":"Projekt ist wieder privat.");
+  }catch(error){if(epoch===shareEpoch&&current.user===id())$("tp-project-share-error").textContent=error.message||"Freigabe konnte nicht gespeichert werden.";}
+  finally{if(epoch===shareEpoch)button.disabled=false;}
+ }
  const parent= (row,type,key)=>type==="entry"?row.entry_id===key:row.project_id===key;
  const validDocs=()=>state.documents||[];
  const validFiles=()=>state.attachments||[];
@@ -61,15 +116,21 @@ export function createFeatures({db,state,esc,fmt,notice,fail,refresh,company,ope
 
 
  async function load(){
-  if(!id())return;
+  const user=id();if(!user)return;
   const [pr,doc,file]=await Promise.all([
    db.from("tp_projects").select("*").order("updated_at",{ascending:false}),
    db.from("tp_documents").select("*").order("updated_at",{ascending:false}),
    db.from("tp_attachments").select("*").order("created_at",{ascending:false})
   ]);
+  if(user!==id())return;
   for(const r of [pr,doc,file])if(r.error)throw r.error;
   state.projects=pr.data||[];state.documents=doc.data||[];state.attachments=file.data||[];
-  if($("tp-project-dialog")?.open)updateProjectTaskPanel($("tp-project-id").value);
+  if($("tp-project-dialog")?.open){
+   const key=$("tp-project-id").value;
+   if(key&&!validProjects().some(p=>p.id===key)){$("tp-project-dialog").close();return;}
+   updateProjectTaskPanel(key);$("tp-project-attachments").innerHTML=attached("project",key);
+  }
+  if($("editor")?.open)setEntryAttachments($("entry-id").value);
  }
  function optionCompanies(selected,allLabel="Alle Firmen"){
   let html='<option value="">'+esc(allLabel)+'</option>';
@@ -162,10 +223,11 @@ export function createFeatures({db,state,esc,fmt,notice,fail,refresh,company,ope
   if(!key)return '<p class="muted">Zuerst speichern, dann können Dateien und Word-Dokumente angehängt werden.</p>';
   const docs=validDocs().filter(x=>parent(x,type,key));
   const files=validFiles().filter(x=>parent(x,type,key));
-  let html='<div class="tp-toolbar"><button type="button" class="subtle" data-doc-new="'+type+':'+key+'">+ Word-Dokument</button><button type="button" class="subtle" data-doc-import="'+type+':'+key+'">DOCX bearbeiten</button><button type="button" class="subtle" data-file-upload="'+type+':'+key+'">+ Datei anhängen</button></div>';
+  const writable=type==="project"||state.entries?.some(e=>e.id===key&&owns(e));
+  let html=writable?'<div class="tp-toolbar"><button type="button" class="subtle" data-doc-new="'+type+':'+key+'">+ Word-Dokument</button><button type="button" class="subtle" data-doc-import="'+type+':'+key+'">DOCX bearbeiten</button><button type="button" class="subtle" data-file-upload="'+type+':'+key+'">+ Datei anhängen</button></div>':"";
   if(!docs.length&&!files.length)html+='<p class="muted">Noch keine Dateien angehängt.</p>';
-  for(const d of docs)html+='<div class="tp-file"><span>📝 '+esc(d.title)+'.docx</span><div><button type="button" class="subtle tp-preview-button" data-doc-preview="'+d.id+'">👁 Vorschau</button><button type="button" class="subtle" data-doc-open="'+d.id+'">Bearbeiten</button><button type="button" class="subtle" data-doc-download="'+d.id+'">DOCX</button></div></div>';
-  for(const f of files)html+='<div class="tp-file"><span>📎 '+esc(f.file_name)+' · '+Math.ceil(f.file_size/1024)+' KB</span><div>'+(f.file_name.toLowerCase().endsWith(".docx")?'<button type="button" class="subtle tp-preview-button" data-file-preview="'+f.id+'">👁 Vorschau</button>':'')+'<button type="button" class="subtle" data-file-download="'+f.id+'">Herunterladen</button><button type="button" class="subtle danger" data-file-delete="'+f.id+'">Löschen</button></div></div>';
+  for(const d of docs)html+='<div class="tp-file"><span>📝 '+esc(d.title)+'.docx</span><div><button type="button" class="subtle tp-preview-button" data-doc-preview="'+d.id+'">👁 Vorschau</button>'+(owns(d)?'<button type="button" class="subtle" data-doc-open="'+d.id+'">Bearbeiten</button>':"")+'<button type="button" class="subtle" data-doc-download="'+d.id+'">DOCX</button></div></div>';
+  for(const f of files)html+='<div class="tp-file"><span>📎 '+esc(f.file_name)+' · '+Math.ceil(f.file_size/1024)+' KB</span><div>'+(f.file_name.toLowerCase().endsWith(".docx")?'<button type="button" class="subtle tp-preview-button" data-file-preview="'+f.id+'">👁 Vorschau</button>':'')+'<button type="button" class="subtle" data-file-download="'+f.id+'">Herunterladen</button>'+(owns(f)?'<button type="button" class="subtle danger" data-file-delete="'+f.id+'">Löschen</button>':"")+'</div></div>';
   return html;
  }
  function setEntryAttachments(entryId){
@@ -174,22 +236,23 @@ export function createFeatures({db,state,esc,fmt,notice,fail,refresh,company,ope
  function projectsPage(){
   const list=validProjects().filter(p=>!viewState.projectCompany||p.company_id===viewState.projectCompany);
   let html='<div class="toolbar"><select id="tp-project-company">'+optionCompanies(viewState.projectCompany)+'</select><button type="button" class="primary" data-project-new>+ Neues Projekt</button></div>';
-  html+='<p class="muted">Eigene Projektablage je Firma – für Dokumentation, Umstellungen und Dateien.</p>';
+  html+='<p class="muted">Eigene und mit dir geteilte Projekte, Aufgaben und Dateien.</p>';
   if(!list.length)return html+'<div class="empty">Hier gibt es noch kein Projekt. Lege dein erstes Projekt an.</div>';
   for(const p of list){
    const count=validDocs().filter(d=>d.project_id===p.id).length+validFiles().filter(f=>f.project_id===p.id).length;
    const tasks=projectTaskRows(p.id);
    const openTasks=tasks.filter(t=>t.status==="open").length;
    html+='<div class="item"><div class="meta"><span class="pill gold">'+esc(company(p.company_id))+'</span><span class="pill">'+esc({active:"Aktiv",paused:"Pausiert",done:"Abgeschlossen"}[p.status]||p.status)+'</span></div>';
+   if(!owns(p))html+='<p class="muted">Mit dir geteilt</p>';
    html+='<h3>'+esc(p.name)+'</h3><p>'+esc(p.summary||htmlText(p.content_html).slice(0,200)||"Noch keine Projektnotizen")+'</p>';
-   html+='<div class="actions"><button type="button" data-project-open="'+p.id+'">Projekt öffnen</button><button type="button" class="subtle danger" data-project-delete="'+p.id+'">Projekt löschen</button><span class="tp-project-count">'+openTasks+' offene Aufgaben</span><span class="muted">'+tasks.length+' Aufgaben · '+count+' Dokumente/Dateien</span></div></div>';
+   html+='<div class="actions"><button type="button" data-project-open="'+p.id+'">Projekt öffnen</button>'+(owns(p)?shareButton(p.id)+'<button type="button" class="subtle danger" data-project-delete="'+p.id+'">Projekt löschen</button>':"")+'<span class="tp-project-count">'+openTasks+' offene Aufgaben</span><span class="muted">'+tasks.length+' Aufgaben · '+count+' Dokumente/Dateien</span></div></div>';
   }
   return html;
  }
  function documentsPage(){
   let html='<div class="toolbar"><button type="button" class="primary" data-doc-new>+ Word-Dokument erstellen</button><button type="button" class="subtle" data-doc-import>DOCX importieren</button></div>';
   html+='<p class="muted">Word-Dokumente werden in deiner privaten Ablage gespeichert. Du kannst sie bearbeiten, zuordnen und als .docx herunterladen.</p>';
-  const documents=validDocs();
+  const documents=validDocs().filter(owns);
   if(!documents.length)return html+'<div class="empty">Noch keine Word-Dokumente erstellt.</div>';
   for(const d of documents){
    html+='<div class="item"><h3>📝 '+esc(d.title)+'</h3><p class="muted">'+esc(labelForDocument(d))+' · '+esc(fmt(d.updated_at))+'</p>';
@@ -202,7 +265,12 @@ export function createFeatures({db,state,esc,fmt,notice,fail,refresh,company,ope
   const p=item||{};
   viewState.project=p.id||null;
   $("tp-project-id").value=p.id||"";
-  $("tp-project-delete").classList.toggle("hidden",!p.id);
+  const editable=!p.id||owns(p);
+  $("tp-project-delete").classList.toggle("hidden",!p.id||!editable);
+  $("tp-project-save").hidden=!editable;$("tp-project-share-slot").innerHTML=editable&&p.id?shareButton(p.id):"";
+  for(const field of ["tp-project-name","tp-project-company-choice","tp-project-summary","tp-project-status"])$(field).disabled=!editable;
+  $("tp-project-body").contentEditable=String(editable);
+  $("tp-project-dialog").querySelector(".tp-editor-toolbar").hidden=!editable;
   $("tp-project-name").value=p.name||"";
   $("tp-project-company-choice").innerHTML=optionCompanies(p.company_id||viewState.projectCompany||state.companies[0].id,"Firma auswählen");
   if(!$("tp-project-company-choice").value)$("tp-project-company-choice").value=state.companies[0].id;
@@ -507,6 +575,7 @@ export function createFeatures({db,state,esc,fmt,notice,fail,refresh,company,ope
  }
  async function saveProject(){
   const projectId=$("tp-project-id").value;
+  if(projectId&&!owns(validProjects().find(p=>p.id===projectId)))throw Error("Nur der Projektersteller kann die Projektdaten ändern.");
   const data={owner_id:id(),name:$("tp-project-name").value.trim(),company_id:$("tp-project-company-choice").value,summary:$("tp-project-summary").value.trim(),content_html:cleanHtml($("tp-project-body").innerHTML),status:$("tp-project-status").value,updated_at:new Date().toISOString()};
   if(!data.name)throw new Error("Bitte einen Projektnamen eingeben.");
   if(!data.company_id)throw new Error("Bitte eine Firma auswählen.");
@@ -514,6 +583,7 @@ export function createFeatures({db,state,esc,fmt,notice,fail,refresh,company,ope
   const result=projectId?await db.from("tp_projects").update(data).eq("id",projectId).select("*").single():await db.from("tp_projects").insert(data).select("*").single();
   if(result.error)throw result.error;
   $("tp-project-id").value=result.data.id;
+  $("tp-project-share-slot").innerHTML=shareButton(result.data.id);
   $("tp-project-attachments").innerHTML=attached("project",result.data.id);
   await refresh();
   updateProjectTaskPanel(result.data.id);
@@ -533,9 +603,9 @@ export function createFeatures({db,state,esc,fmt,notice,fail,refresh,company,ope
  }
  async function projectDeletionCounts(projectId){
   const [files,tasks,docs]=await Promise.all([
-   db.from("tp_attachments").select("id,file_name").eq("owner_id",id()).eq("project_id",projectId),
-   db.from("tp_entries").select("id",{count:"exact",head:true}).eq("owner_id",id()).eq("project_id",projectId),
-   db.from("tp_documents").select("id",{count:"exact",head:true}).eq("owner_id",id()).eq("project_id",projectId)
+   db.from("tp_attachments").select("id,file_name").eq("project_id",projectId),
+   db.from("tp_entries").select("id",{count:"exact",head:true}).eq("project_id",projectId),
+   db.from("tp_documents").select("id",{count:"exact",head:true}).eq("project_id",projectId)
   ]);
   if(files.error)throw files.error;
   if(tasks.error)throw tasks.error;
@@ -645,22 +715,28 @@ export function createFeatures({db,state,esc,fmt,notice,fail,refresh,company,ope
   try{
    if("projectNew" in d){openProject(null);return;}
    if(d.projectOpen){openProject(validProjects().find(x=>x.id===d.projectOpen));return;}
+   if(d.projectShare){await openShare(d.projectShare);return;}
    if(d.projectDelete){await deleteProject(d.projectDelete);return;}
    if("docNew" in d){const v=splitLink(d.docNew);openDoc(null,v.type,v.key);return;}
    if("docImport" in d){const v=splitLink(d.docImport);await importWord(v.type,v.key);return;}
    if(d.docPreview){const doc=validDocs().find(x=>x.id===d.docPreview);if(doc)previewStoredWord(doc);return;}
    if(d.filePreview){const file=validFiles().find(x=>x.id===d.filePreview);if(file)await previewAttachedWord(file);return;}
-   if(d.docOpen){const doc=validDocs().find(x=>x.id===d.docOpen);if(doc)openDoc(doc);return;}
+   if(d.docOpen){const doc=validDocs().find(x=>x.id===d.docOpen);if(owns(doc))openDoc(doc);return;}
    if(d.docDownload){const doc=validDocs().find(x=>x.id===d.docDownload);if(doc)await downloadDocument(doc);return;}
-   if(d.docDelete){const doc=validDocs().find(x=>x.id===d.docDelete);if(doc)await deleteDocument(doc);return;}
+   if(d.docDelete){const doc=validDocs().find(x=>x.id===d.docDelete);if(owns(doc))await deleteDocument(doc);return;}
    if(d.fileDownload){const file=validFiles().find(x=>x.id===d.fileDownload);if(file)await downloadFile(file);return;}
-   if(d.fileDelete){const file=validFiles().find(x=>x.id===d.fileDelete);if(file)await deleteFile(file);return;}
+   if(d.fileDelete){const file=validFiles().find(x=>x.id===d.fileDelete);if(owns(file))await deleteFile(file);return;}
    if(d.fileUpload){const v=splitLink(d.fileUpload);await uploadFile(v.type,v.key);return;}
   }catch(error){fail(error);}
  }
  function init(){
   const content=$("content");
   content.addEventListener("click",handleClick);
+  $("tp-project-share-slot").addEventListener("click",handleClick);
+  $("tp-project-share-form").addEventListener("submit",saveShare);
+  $("tp-project-share-search").addEventListener("input",drawShare);
+  $("tp-project-share-cancel").addEventListener("click",clearShare);
+  $("tp-project-share-dialog").addEventListener("cancel",e=>{e.preventDefault();clearShare();});
   content.addEventListener("change",event=>{
    if(event.target?.id==="tp-project-company"){viewState.projectCompany=event.target.value;state.view==="projects"&&window.dispatchEvent(new Event("tp-refresh-view"));}
   });
@@ -1005,7 +1081,10 @@ export function createFeatures({db,state,esc,fmt,notice,fail,refresh,company,ope
    });
   }
  }
- return {load,init,projectsPage,documentsPage,setEntryAttachments,cleanHtml,toWord,attached,optionCompanies,projectOptions,projectName,deleteProject,
+ function reset(){clearShare();state.projects=[];state.documents=[];state.attachments=[];viewState.project=null;viewState.doc=null;viewState.taskProject="";viewState.taskCompany="";viewState.projectCompany="";
+  for(const name of ["tp-project-dialog","tp-document-dialog","tp-doc-preview-dialog","tp-project-delete-dialog","editor"])if($(name)?.open)$(name).close();
+ }
+ return {load,init,reset,projectsPage,documentsPage,setEntryAttachments,cleanHtml,toWord,attached,optionCompanies,projectOptions,projectName,deleteProject,
   get taskCompany(){return viewState.taskCompany;},
   set taskCompany(value){viewState.taskCompany=value||"";},
   get taskProject(){return viewState.taskProject;},

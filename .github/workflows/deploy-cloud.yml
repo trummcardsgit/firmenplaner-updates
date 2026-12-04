@@ -34,8 +34,9 @@ jobs:
           node cloud/tests/tickets-smoke.mjs
           node cloud/tests/pwa-isolation-smoke.mjs
           node cloud/tests/recovery-smoke.mjs
-          npm install --prefix cloud --no-save --no-package-lock --no-audit --no-fund docx@9.15.3 jsdom@26.1.0 jszip@3.10.1 playwright@1.58.2
+          npm install --prefix cloud --no-save --no-package-lock --no-audit --no-fund docx@9.15.3 jsdom@26.1.0 jszip@3.10.1 playwright@1.58.2 @electric-sql/pglite@0.3.14
           for f in cloud/tests/*-smoke.mjs; do node "$f"; done
+          node cloud/tests/project-share-db.mjs
       - name: Prepare full-resolution production branding
         run: |
           python3 -m pip install --user Pillow==11.3.0
@@ -54,6 +55,7 @@ jobs:
           RHTFLOW_PRODUCTION_BUILD=1 node cloud/tests/inventory-season-button-browser.mjs
           RHTFLOW_PRODUCTION_BUILD=1 node cloud/tests/season-animated-background-browser.mjs
           RHTFLOW_PRODUCTION_BUILD=1 node cloud/tests/management-menu-browser.mjs
+          RHTFLOW_PRODUCTION_BUILD=1 node cloud/tests/project-share-browser.mjs
           node cloud/tests/ticket-season-browser.mjs
           node cloud/tests/device-attachments-browser.mjs
           node cloud/tests/ticket-editor-browser.mjs
