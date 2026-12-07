@@ -450,19 +450,19 @@ export function createTicketCenter({db,userId,isAdmin,notice,fail,refreshApp,tic
    const t=data?.tickets.find(x=>String(x.id)===String(id));
    if(!t||t.status!=="accepted"||!(t.assignee_id===uid()||isAdmin()))return;
    dialog("Ticket abschließen",'<p class="muted">'+esc(company(t.company_id))+' · '+esc(t.title)+'</p>'+workCategoryBadge(t.work_category)+
-    '<label>Lösungsbeschreibung *<textarea name="message" required maxlength="20000" rows="6"></textarea></label>'+
+    '<label><span data-ticket-close-label>Lösungsbeschreibung (optional)</span><textarea name="message" maxlength="20000" rows="6" aria-describedby="tp-ticket-close-hint"></textarea></label>'+
     '<label class="tp-ticket-check"><input type="checkbox" name="save_solution" value="yes"><span>Problemlösung in der Lösungsdatenbank speichern</span></label>'+
-    '<small data-ticket-close-hint>Das Ticket wird erledigt, ohne einen neuen Eintrag in der Lösungsdatenbank anzulegen.</small>',
+    '<small id="tp-ticket-close-hint" data-ticket-close-hint>Das Ticket wird erledigt, ohne einen neuen Eintrag in der Lösungsdatenbank anzulegen.</small>',
     (f,btn)=>{
      const body=String(f.get("message")||"").trim(),save=f.get("save_solution")==="yes";
-     if(!body||body.length>20000){notice("Bitte eine gültige Lösungsbeschreibung eingeben.");return;}
+     if(body.length>20000){notice("Die Lösungsbeschreibung darf höchstens 20.000 Zeichen haben.");return;}
      if(save&&body.length<3){notice("Bitte mindestens drei Zeichen für die Lösung eingeben.");return;}
-     call("tp_close_ticket",{p_ticket:id,p_resolution:body,p_save_solution:save},btn);
+     call("tp_close_ticket",{p_ticket:id,p_resolution:body||null,p_save_solution:save},btn);
     });
    const form=document.querySelector("#tp-ticket-local-form"),check=form?.elements.save_solution;
    if(check){
-    const submit=form.querySelector('button[type="submit"]'),message=form.elements.message,hint=form.querySelector("[data-ticket-close-hint]");
-    const sync=()=>{message.minLength=check.checked?3:1;submit.textContent=check.checked?"Erledigen & Lösung speichern":"Nur erledigen";hint.textContent=check.checked?"Die Lösung und ihre Kategorie werden automatisch in der Lösungsdatenbank gespeichert.":"Das Ticket wird erledigt, ohne einen neuen Eintrag in der Lösungsdatenbank anzulegen.";};
+    const submit=form.querySelector('button[type="submit"]'),message=form.elements.message,hint=form.querySelector("[data-ticket-close-hint]"),label=form.querySelector("[data-ticket-close-label]");
+    const sync=()=>{message.required=check.checked;message.minLength=check.checked?3:0;label.textContent=check.checked?"Lösungsbeschreibung (Pflichtfeld)":"Lösungsbeschreibung (optional)";submit.textContent=check.checked?"Erledigen & Lösung speichern":"Nur erledigen";hint.textContent=check.checked?"Die Lösung und ihre Kategorie werden automatisch in der Lösungsdatenbank gespeichert.":"Das Ticket wird erledigt, ohne einen neuen Eintrag in der Lösungsdatenbank anzulegen.";};
     check.addEventListener("change",sync);sync();
    }
   }else if(a==="comment"){

@@ -37,6 +37,7 @@ jobs:
           npm install --prefix cloud --no-save --no-package-lock --no-audit --no-fund docx@9.15.3 jsdom@26.1.0 jszip@3.10.1 playwright@1.58.2 @electric-sql/pglite@0.3.14
           for f in cloud/tests/*-smoke.mjs; do node "$f"; done
           node cloud/tests/project-share-db.mjs
+          node cloud/tests/ticket-close-optional-db.mjs
       - name: Prepare full-resolution production branding
         run: |
           python3 -m pip install --user Pillow==11.3.0
