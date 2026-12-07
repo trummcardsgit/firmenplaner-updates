@@ -61,6 +61,18 @@ window.seedRecent=async()=>{
  for(const n of [2,6,1,7,5,3,4])fixture.tp_tickets.push({id:10+n,title:"Historie "+n,description:n===7?"[[b]]Vorschau[[/b]] <img src=x onerror=alert(1)>":"Kurze Beschreibung",priority:"normal",created_at:"2026-11-"+String(10+n)+"T08:00:00Z",status:n===7?"closed":"open",creator_id:"u",company_id:"b",work_category:"IT"});
  await center.open();
 };
+window.seedResponses=async()=>{
+ fixture.tp_members.push({user_id:"v",active:true,display_name:"Mitarbeiterin A"},{user_id:"w",active:true,display_name:"<b>Kollege B</b>"});
+ fixture.tp_ticket_candidates=[
+  {ticket_id:"1",user_id:"u",response:"pending"},{ticket_id:"1",user_id:"v",response:"declined"},{ticket_id:"1",user_id:"w",response:"pending"},
+  {ticket_id:"2",user_id:"u",response:"pending"},{ticket_id:"2",user_id:"v",response:"pending"},
+  {ticket_id:"3",user_id:"v",response:"pending"},{ticket_id:"3",user_id:"u",response:"declined"},
+  {ticket_id:"4",user_id:"u",response:"pending"}
+ ];
+ await mount();
+};
+window.otherDeclines=async()=>{fixture.tp_ticket_candidates[2].response="declined";await center.poll()};
+window.otherAccepts=async()=>{fixture.tp_ticket_candidates[2].response="accepted";fixture.tp_ticket_candidates[0].response="withdrawn";fixture.tp_tickets[0].status="accepted";await center.poll()};
 await mount();window.ready=true;`.replaceAll("PREFIX",prefix);
 const types={".js":"text/javascript",".css":"text/css",".svg":"image/svg+xml",".webp":"image/webp",".png":"image/png",".avif":"image/avif",".woff2":"font/woff2"};
 const server=createServer((req,res)=>{
@@ -370,6 +382,35 @@ try{
   await mail.waitFor({state:"detached"});
   assert.equal(await page.evaluate(()=>window.calls.find(c=>c.fn==="tp_exchange_inbox_adopt").args.p_title),"Etikettendrucker korrigiert");
   assert.equal(await page.evaluate(()=>window.calls.filter(c=>c.fn==="tp_exchange_inbox_adopt").length),1);
+  await page.evaluate(()=>window.seedResponses());
+  assert.equal(await card(1).locator(".tp-open-ticket-responses").count(),0,"Other ticket views stay unchanged");
+  await page.locator('#content [data-ticket-category="open"]').evaluate(el=>el.click());
+  const summary=card(1).locator(".tp-open-ticket-responses");
+  await summary.waitFor();
+  const names=selector=>selector.locator(".tp-open-ticket-name").allTextContents();
+  const symbols=selector=>selector.locator(".tp-open-ticket-symbol").allTextContents();
+  assert.equal(await summary.locator(":scope > strong").first().textContent(),"Zugeteilt");
+  assert.deepEqual(await names(summary),["Test","Mitarbeiterin A","<b>Kollege B</b>"]);
+  assert.deepEqual(await symbols(summary),["?","×","?"]);
+  assert.equal(await summary.locator(".tp-open-ticket-declined").count(),1);
+  assert.equal(await summary.locator("b").count(),0,"Names are plain text");
+  assert.equal(await summary.locator(".tp-open-ticket-last").count(),0);
+  assert.equal(await card(1).locator("details[open]").count(),0);
+  assert.deepEqual(await symbols(card(2)),["?","?"]);
+  assert.deepEqual(await symbols(card(4)),["?"]);
+  assert.equal(await card(4).locator(".tp-open-ticket-last").count(),0);
+  assert.equal(await card(3).count(),0,"Open Tickets still excludes tickets I declined");
+  const callsBeforeResponses=await page.evaluate(()=>window.calls.length);
+  await page.evaluate(()=>window.otherDeclines());
+  await summary.getByText("Nur du bist noch übrig",{exact:true}).waitFor();
+  assert.deepEqual(await symbols(summary),["?","×","×"]);
+  assert.equal(await summary.locator(".tp-open-ticket-declined").count(),2);
+  assert.equal(await card(1).locator("details[open]").count(),0);
+  const badge=await summary.boundingBox(),ticket=await card(1).boundingBox();
+  assert.ok(badge.x>=ticket.x&&badge.x+badge.width<=ticket.x+ticket.width,"Response summary fits card");
+  await page.evaluate(()=>window.otherAccepts());
+  assert.equal(await card(1).count(),0,"Ticket no longer shown after acceptance");
+  assert.equal(await page.evaluate(()=>window.calls.length),callsBeforeResponses,"No write caused by response summary");
   assert.deepEqual(await page.evaluate(()=>window.errors),[]);assert.deepEqual(errors,[]);
   console.log("Chromium "+viewport.width+"x"+viewport.height+": responsive create/edit/comment dialogs, complete rounded borders, scrollable form inside rounded shell, no nested editor scrollbars, long text expansion and shrink, clipboard preview/cancel/remove/private save/edit/comment/retry, all sort modes, filter persistence, two palettes, Enter/paste whitespace, safe stored comments anchored company search expandable 3+3 ticket history and opening existing tickets without submission passed");
   await page.close();
