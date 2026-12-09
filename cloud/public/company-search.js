@@ -59,13 +59,22 @@ export function installCompanySearch(doc){
    if(topLayer&&popup.matches(":popover-open"))popup.hidePopover();
    popup.hidden=true;feedback.hidden=true;input.setAttribute("aria-expanded","false");input.removeAttribute("aria-activedescendant");input.value=selected();active=-1;
   }
+  function annotate(item,option){
+   if(option.dataset.sla!=="true"||item.querySelector(".tp-sla-badge"))return;
+   const name=doc.createElement("span"),tag=doc.createElement("span"),icon=doc.createElement("img");
+   name.className="tp-company-name";name.textContent=option.text;
+   tag.className="tp-sla-badge";icon.src="./icons/hd-sla.svg";icon.alt="";
+   tag.append(icon,doc.createTextNode("SLA"));item.replaceChildren(name,tag);
+   item.setAttribute("aria-label",option.text+" · SLA hinterlegt");
+  }
+  select.addEventListener("tp-company-annotations",()=>{if(opened){results.forEach((o,i)=>annotate(list.children[i],o));position();}});
   function show(query="",error=""){
    if(input.disabled)return;
    if(current&&current!==controller)current.close();
    current=controller;opened=true;input.setAttribute("aria-expanded","true");
    if(!error)input.removeAttribute("aria-invalid");
    results=matchingCompanies(select.options,query);list.replaceChildren();active=-1;input.removeAttribute("aria-activedescendant");
-   results.forEach((o,i)=>{const item=doc.createElement("span");item.className="tp-company-result";item.id=list.id+"-"+i;item.setAttribute("role","option");item.setAttribute("aria-selected","false");item.textContent=o.text;item.addEventListener("pointerdown",e=>e.preventDefault());item.addEventListener("click",e=>{e.preventDefault();choose(o);});list.append(item);});
+   results.forEach((o,i)=>{const item=doc.createElement("span");item.className="tp-company-result";item.id=list.id+"-"+i;item.setAttribute("role","option");item.setAttribute("aria-selected","false");item.textContent=o.text;annotate(item,o);item.addEventListener("pointerdown",e=>e.preventDefault());item.addEventListener("click",e=>{e.preventDefault();choose(o);});list.append(item);});
    list.hidden=!results.length;feedback.hidden=Boolean(results.length&&!error);feedback.textContent=error||(results.length?"":"Keine passende Firma gefunden.");
    popup.hidden=false;if(topLayer&&!popup.matches(":popover-open"))popup.showPopover();
    popup.scrollTop=0;position();

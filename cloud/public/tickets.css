@@ -497,3 +497,30 @@ html.tp-season-active #tp-exchange-inbox .tp-ticket-actions button.subtle:is(:ho
 .tp-open-ticket-symbol.tp-open-ticket-declined{color-scheme:var(--season-mode,dark);color:#ff737a;color:light-dark(#b91c1c,#ff737a)}
 .tp-open-ticket-last{color:inherit;text-decoration:underline;text-decoration-color:var(--season-accent,var(--season-ui-accent,#ff8ecb));text-underline-offset:3px}
 .tp-open-ticket-sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
+
+/* SLA uses the Season palette and the same controls as the ticket editor. */
+.tp-sla-nav-art{width:26px;height:26px;object-fit:contain;flex:0 0 auto}
+.tp-company-result:has(.tp-sla-badge){display:flex;justify-content:space-between;align-items:center;gap:12px}
+.tp-company-result .tp-company-name{min-width:0;overflow-wrap:anywhere}
+.tp-sla-badge{display:inline-flex;flex:0 0 auto;align-items:center;gap:6px;white-space:nowrap;font-size:.81rem}
+.tp-sla-badge img{width:20px;height:20px;object-fit:contain}
+.tp-ticket-sla{border:1px solid var(--season-border,var(--season-ui-border,#795787));border-radius:11px;background:var(--season-surface,var(--season-ui-surface,#302443));padding:10px 12px}
+.tp-ticket-sla[hidden]{display:none}
+.tp-sla-agreement summary{cursor:pointer;overflow-wrap:anywhere}
+.tp-sla-agreement summary>span{display:inline-block;margin-inline-start:10px;color:var(--season-muted,var(--season-ui-muted,#d0c4dd))}
+.tp-sla-agreement .tp-rich-content{margin-top:7px;overflow-wrap:anywhere}
+.tp-ticket-sla .tp-sla-agreement{margin-top:6px}
+dialog.tp-sla-dialog{box-sizing:border-box;width:min(1140px,calc(100vw - 24px));max-width:calc(100vw - 24px);max-height:calc(100dvh - 24px);padding:0;overflow:hidden;border:1px solid var(--season-accent,var(--season-ui-accent,#b46de5));border-radius:18px}
+.tp-sla-form{display:grid;grid-auto-rows:max-content;gap:14px;max-height:calc(100dvh - 26px);padding:clamp(14px,2.4vw,27px);overflow:auto;overscroll-behavior:contain}
+.tp-sla-form h2{margin:0}
+.tp-sla-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-areas:"title company" "editor editor";gap:16px;align-items:start;min-width:0}
+.tp-sla-title{grid-area:title}.tp-sla-company{grid-area:company}
+.tp-sla-fields label,.tp-sla-fields input{min-width:0}
+.tp-sla-fields .tp-rich-editor{grid-area:editor;align-content:start;height:auto;max-height:none;overflow:visible;border:1px solid var(--season-ui-border,#795787);border-radius:12px}
+.tp-sla-fields .tp-rich-surface{width:100%;height:auto;min-height:clamp(200px,32dvh,350px);max-height:none;overflow:visible}
+.tp-sla-form .tp-ticket-actions{justify-content:flex-end}
+@media(max-width:700px){.tp-sla-fields{grid-template-columns:minmax(0,1fr);grid-template-areas:"title" "company" "editor";gap:12px}.tp-sla-nav-art{width:23px;height:23px}.tp-sla-form .tp-ticket-actions button{flex:1}}
+
+.tp-sla-row{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.tp-sla-row .tp-sla-agreement{flex:1;min-width:0}
+.tp-sla-row .tp-sla-edit{display:inline-grid;place-items:center;flex:0 0 auto;min-width:40px;min-height:40px;color:var(--season-accent,var(--season-ui-accent,#eb9eff));border-color:var(--season-border,var(--season-ui-border,#795787))}

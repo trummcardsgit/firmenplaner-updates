@@ -17,6 +17,7 @@ const js=`import {createTicketCenter} from "/PREFIXtickets.js";
 import {applySeasonDesign} from "/PREFIXseason-design.js";
 import {installCompanySearch} from "/PREFIXcompany-search.js";
 import {createExchangeInbox} from "/PREFIXexchange-inbox.js";
+import {createSlaCenter} from "/PREFIXsla.js";
 installCompanySearch(document);
 const fixture={tp_tickets:[
 {id:1,title:"Dringend",description:"- [ ] Prüfen",priority:"urgent",created_at:"2026-12-01T08:00:00Z",status:"open",creator_id:"u",company_id:"c",work_category:"IT"},
@@ -34,6 +35,17 @@ const db={functions:{async invoke(name){window.calls.push({fn:name});return {dat
  async list(path){const prefix=path+"/",children=new Map();for(const f of window.uploads){if(!f.path.startsWith(prefix))continue;const rest=f.path.slice(prefix.length),parts=rest.split("/");children.set(parts[0],{name:parts[0],id:parts.length===1?"mock-file":null});}return {data:[...children.values()]};},
  async download(path){const match=window.uploads.find(f=>f.path===path);return match?{data:match.file}:{error:Error("Missing mock image")};}};
  }},from(table){
+ if(table==="tp_company_slas"){
+  let row,change,id,revision;
+  return {select(){return this},order(){return this},async range(){return {data:structuredClone(fixture.tp_company_slas||[])}},
+   insert(value){row={...value,id:2,revision:1};return this},
+   update(value){change=value;return this},
+   eq(field,value){if(field==="id")id=value;if(field==="revision")revision=value;return this},
+   async single(){(fixture.tp_company_slas??=[]).push(row);return {data:{id:row.id}}},
+   async maybeSingle(){const current=fixture.tp_company_slas.find(r=>r.id===id&&r.revision===revision);if(!current)return {data:null};
+    Object.assign(current,change,{revision:revision+1});return {data:{id}}}
+  };
+ }
  if(table==="tp_ticket_filter_preferences"){let draft;return {select(){return this},eq(){return this},async range(){window.reads++;return {data:window.prefs?[window.prefs]:[]}},upsert(value){draft=value;return this},async single(){window.prefs=structuredClone(draft);return {data:{category:draft.category}}}};}
  return {select(){return this},eq(){return this},order(){return this},async range(){window.reads++;if(table==="tp_ticket_attachment_index")return {data:window.uploads.map(x=>{const p=x.path.split("/");return {ticket_id:p[0],uploader:p[1],comment_id:p.length===4?p[2]:null,path:x.path,filename:p.at(-1).slice(37),bytes:x.file.size};})};return {data:structuredClone(fixture[table]||[])}}};
  },async rpc(fn,args){
@@ -55,6 +67,13 @@ window.showInbox=async()=>{
  await inbox.open();
 };
 const mount=async()=>{document.getElementById("content").innerHTML=center.page();await center.open()};
+const sla=createSlaCenter({document,db,userId:()=>"u",companies:()=>fixture.tp_companies,notice(){},fail:e=>window.errors.push(e.message)});
+window.showSla=async()=>{
+ fixture.tp_company_slas=[{id:1,company_id:"c",revision:1,title:"Standard-SLA",body:"[[b]]Rückmeldung[[/b]] innerhalb eines Werktags."}];
+ document.getElementById("content").innerHTML=sla.page();await sla.open();
+};
+window.simulateSlaUpdate=()=>{fixture.tp_company_slas[1].revision++;};
+window.showTickets=mount;
 window.reopen=async()=>{center.reset();center.setMenuVisible(true);await mount()};
 window.theme=palette=>applySeasonDesign(document,palette?{name:"Browser regression",assets:{},palette}:null,"tickets");
 window.seedRecent=async()=>{
@@ -411,6 +430,66 @@ try{
   await page.evaluate(()=>window.otherAccepts());
   assert.equal(await card(1).count(),0,"Ticket no longer shown after acceptance");
   assert.equal(await page.evaluate(()=>window.calls.length),callsBeforeResponses,"No write caused by response summary");
+  await page.evaluate(()=>window.showSla());
+  const slaDialog=page.locator("[data-sla-dialog]"),slaList=page.locator("[data-sla-list]");
+  await page.getByRole("button",{name:"+ SLA erstellen",exact:true}).click();
+  await slaDialog.locator('[name="title"]').fill("Müller SLA");
+  await slaDialog.locator(".tp-company-search-input").fill("muller inns");
+  await popup.getByRole("option",{name:"Müller Innsbruck",exact:true}).click();
+  const slaTitleBox=await slaDialog.locator(".tp-sla-title").boundingBox(),slaCompanyBox=await slaDialog.locator(".tp-sla-company").boundingBox();
+  assert.ok(viewport.width>700?slaCompanyBox.x>slaTitleBox.x:slaCompanyBox.y>slaTitleBox.y);
+  const slaGrid=await slaDialog.locator(".tp-sla-fields").boundingBox(),slaEditor=await slaDialog.locator("[data-ticket-editor]").boundingBox();
+  assert.ok(Math.abs(slaEditor.x-slaGrid.x)<2&&Math.abs(slaEditor.width-slaGrid.width)<2,"SLA editor fills both columns");
+  const slaSurface=await slaDialog.locator(".tp-rich-surface").boundingBox();
+  assert.ok(slaSurface.width>slaGrid.width-55&&slaSurface.x+slaSurface.width<=slaGrid.x+slaGrid.width,"Textarea fills the padded editor without overflowing");
+  assert.equal(await slaDialog.locator("[data-rich-command]").count(),8);
+  await slaDialog.locator(".tp-rich-surface").fill("2 Stunden <img src=x>");
+  await slaDialog.getByRole("button",{name:"Speichern"}).click();
+  await slaList.getByText("Müller SLA",{exact:true}).waitFor();
+  assert.deepEqual(await slaList.locator("summary strong").allTextContents(),["Standard-SLA","Müller SLA"]);
+  await page.locator("[data-sla-sort]").selectOption("-1");
+  assert.deepEqual(await slaList.locator("summary strong").allTextContents(),["Müller SLA","Standard-SLA"]);
+  await page.locator('#tp-sla-root .tp-ticket-filters .tp-company-search-input').fill("muller inns");
+  await popup.getByRole("option",{name:"Müller Innsbruck",exact:true}).click();
+  assert.deepEqual(await slaList.locator("summary strong").allTextContents(),["Müller SLA"]);
+  await slaList.locator("summary").click();
+  assert.match(await slaList.locator(".tp-rich-content").textContent(),/2 Stunden <img src=x>/);
+  assert.equal(await slaList.locator(".tp-rich-content img").count(),0);
+  const pencil=slaList.getByRole("button",{name:"SLA bearbeiten: Müller SLA",exact:true});
+  await pencil.click();
+  await slaDialog.getByRole("heading",{name:"SLA bearbeiten",exact:true}).waitFor();
+  assert.equal(await slaDialog.locator('[name="title"]').inputValue(),"Müller SLA");
+  assert.equal(await slaDialog.locator('[name="company"]').inputValue(),"b");
+  assert.match(await slaDialog.locator(".tp-rich-surface").textContent(),/2 Stunden/);
+  await slaDialog.locator('[name="title"]').fill("Müller SLA aktualisiert");
+  await slaDialog.locator(".tp-rich-surface").fill("3 Stunden");
+  await slaDialog.getByRole("button",{name:"Speichern"}).click();
+  await slaList.getByText("Müller SLA aktualisiert",{exact:true}).waitFor();
+  assert.equal(await slaList.locator("summary").count(),1,"Edit must not insert a new SLA");
+  await slaList.getByRole("button",{name:"SLA bearbeiten: Müller SLA aktualisiert",exact:true}).click();
+  await page.evaluate(()=>window.simulateSlaUpdate());
+  await slaDialog.locator('[name="title"]').fill("Veralteter Versuch");
+  await slaDialog.getByRole("button",{name:"Speichern"}).click();
+  await slaDialog.getByText(/inzwischen geändert/).waitFor();
+  assert.ok(await slaDialog.getByRole("button",{name:"Speichern"}).isDisabled());
+  await slaDialog.getByRole("button",{name:"Abbrechen"}).click();
+  await slaList.getByText("Müller SLA aktualisiert",{exact:true}).waitFor();
+  await page.evaluate(()=>window.showTickets());
+  await page.locator('[data-tp-action="create"]').click();
+  await dialog.locator(".tp-company-search-input").fill("muller inns");
+  const slaOption=popup.getByRole("option",{name:"Müller Innsbruck · SLA hinterlegt",exact:true});
+  await slaOption.waitFor();assert.equal(await slaOption.locator(".tp-sla-badge img").count(),1);
+  await slaOption.click();
+  const ticketSla=dialog.locator("[data-ticket-sla]");
+  await ticketSla.getByText("Müller SLA aktualisiert",{exact:true}).waitFor();
+  await ticketSla.locator("summary").click();
+  assert.match(await ticketSla.locator(".tp-rich-content").textContent(),/3 Stunden/);
+  await dialog.locator(".tp-company-search-input").fill("Zentrale 1 mit");
+  const noSla=popup.getByRole("option",{name:"Zentrale 1 mit einem sehr langen Firmennamen für die Layoutprüfung",exact:true});
+  assert.equal(await noSla.locator(".tp-sla-badge").count(),0);
+  await noSla.click();
+  assert.equal(await ticketSla.isVisible(),false);
+  await dialog.getByRole("button",{name:"Abbrechen"}).click();
   assert.deepEqual(await page.evaluate(()=>window.errors),[]);assert.deepEqual(errors,[]);
   console.log("Chromium "+viewport.width+"x"+viewport.height+": responsive create/edit/comment dialogs, complete rounded borders, scrollable form inside rounded shell, no nested editor scrollbars, long text expansion and shrink, clipboard preview/cancel/remove/private save/edit/comment/retry, all sort modes, filter persistence, two palettes, Enter/paste whitespace, safe stored comments anchored company search expandable 3+3 ticket history and opening existing tickets without submission passed");
   await page.close();

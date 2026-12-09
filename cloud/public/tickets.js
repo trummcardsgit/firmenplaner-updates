@@ -1,3 +1,4 @@
+import {mountTicketSla,ticketSlaMarkup} from "./sla.js";
 import {memberLabel} from "./profile-avatar.js";
 import {validWorkCategory,workCategory,workCategoryField,workCategoryBadge} from "./work-categories.js";
 import {timerMarkup,duration,secondsFor,analyticsMarkup} from "./rhtflow-21.js";
@@ -352,6 +353,7 @@ export function createTicketCenter({db,userId,isAdmin,notice,fail,refreshApp,tic
   const recurring=d.querySelector("[name=recurring]"),cycle=d.querySelector("[name=cycle]"),cycleField=d.querySelector("[data-recurring-cycle]"),staff=d.querySelector("[data-recurring-staff]");
   if(recurring&&cycle&&cycleField&&staff){const sync=()=>{cycleField.hidden=!recurring.checked;cycle.disabled=!recurring.checked;staff.hidden=recurring.checked;staff.disabled=recurring.checked;};recurring.addEventListener("change",sync);sync();}
   if(compactHeader){
+   mountTicketSla(form,db);
    // Choosing a company is how users reach the preview, not a draft edit on its own.
    const draftState=()=>JSON.stringify([...new FormData(form)].filter(([key,value])=>key!=="company"&&(typeof value==="string"||value.name)).map(([key,value])=>[key,typeof value==="string"?value:value.name]));
    const initialDraft=draftState();
@@ -405,7 +407,7 @@ export function createTicketCenter({db,userId,isAdmin,notice,fail,refreshApp,tic
  }
  function createDraft(mail=null,onAdopt=()=>{}){
   if(!data?.companies.length||!data?.members.some(m=>m.active)){notice("Zuerst müssen Firmen und Mitarbeiter eingerichtet werden.");return;}
-   dialog("Neues Ticket",'<div class="tp-ticket-form-meta"><label>Titel<input name="title" required maxlength="200" value="'+esc(mail?.subject||"")+'"></label><label>Firma<select name="company" required><option value="">Firma auswählen</option>'+options(Object.fromEntries(data.companies.map(c=>[c.id,c.name])),mail?.company_id||"")+'</select></label><label>Priorität<select name="priority">'+options(priorities,"normal")+'</select></label>'+workCategoryField()+'</div>'+recentCompanyTicketsMarkup+ticketEditorMarkup("description","Problembeschreibung",20000,mail?.body||"")+(mail?"":'<label class="tp-ticket-check"><input type="checkbox" name="recurring" value="yes"> Wiederkehrendes Ticket</label><div data-recurring-cycle hidden><label>Wiederholungszyklus<select name="cycle" disabled required><option value="daily">Täglich</option><option value="weekly">Wöchentlich</option><option value="monthly" selected>Monatlich</option><option value="quarterly">Quartalsweise</option><option value="yearly">Jährlich</option></select></label><small>Das erste Ticket wird sofort erstellt. Alle weiteren erscheinen automatisch unter My Tickets des Erstellers.</small></div>')+'<fieldset data-recurring-staff><legend>Zuständige Mitarbeiter</legend>'+memberOptions()+'</fieldset>'+devicePickerMarkup()+attachmentPicker,(f,btn)=>createWithAttachments(f,btn,mail,onAdopt),[],true);
+   dialog("Neues Ticket",'<div class="tp-ticket-form-meta"><label>Titel<input name="title" required maxlength="200" value="'+esc(mail?.subject||"")+'"></label><label>Firma<select name="company" required><option value="">Firma auswählen</option>'+options(Object.fromEntries(data.companies.map(c=>[c.id,c.name])),mail?.company_id||"")+'</select></label><label>Priorität<select name="priority">'+options(priorities,"normal")+'</select></label>'+workCategoryField()+'</div>'+ticketSlaMarkup+recentCompanyTicketsMarkup+ticketEditorMarkup("description","Problembeschreibung",20000,mail?.body||"")+(mail?"":'<label class="tp-ticket-check"><input type="checkbox" name="recurring" value="yes"> Wiederkehrendes Ticket</label><div data-recurring-cycle hidden><label>Wiederholungszyklus<select name="cycle" disabled required><option value="daily">Täglich</option><option value="weekly">Wöchentlich</option><option value="monthly" selected>Monatlich</option><option value="quarterly">Quartalsweise</option><option value="yearly">Jährlich</option></select></label><small>Das erste Ticket wird sofort erstellt. Alle weiteren erscheinen automatisch unter My Tickets des Erstellers.</small></div>')+'<fieldset data-recurring-staff><legend>Zuständige Mitarbeiter</legend>'+memberOptions()+'</fieldset>'+devicePickerMarkup()+attachmentPicker,(f,btn)=>createWithAttachments(f,btn,mail,onAdopt),[],true);
  }
  async function openMailDraft(mail,onAdopt){
   const u=uid(),el=root();

@@ -38,6 +38,7 @@ jobs:
           for f in cloud/tests/*-smoke.mjs; do node "$f"; done
           node cloud/tests/project-share-db.mjs
           node cloud/tests/ticket-close-optional-db.mjs
+          node cloud/tests/company-sla-db.mjs
       - name: Prepare full-resolution production branding
         run: |
           python3 -m pip install --user Pillow==11.3.0
