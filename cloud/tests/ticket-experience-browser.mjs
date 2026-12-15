@@ -146,6 +146,11 @@ try{
   await page.locator('[data-tp-action="save-filter"]').click();await page.waitForFunction(()=>window.prefs?.sort_filter==="priority-high"&&!document.querySelector('[data-tp-action="save-filter"]').disabled);
   await page.evaluate(()=>window.reopen());assert.equal(await page.locator("#tp-ticket-sort").inputValue(),"priority-high");assert.deepEqual(await ids(),[1,3,4,2]);
   const card=id=>page.locator('[data-ticket-id="'+id+'"]');
+  const expandCard=async id=>{
+   const target=card(id).locator('.tp-ticket-fold[aria-expanded="false"]');
+   if(await target.isVisible())await target.click();
+  };
+  assert.deepEqual(await page.locator(".tp-ticket-card").evaluateAll(cards=>cards.map(c=>c.dataset.ticketFolded)),["true","true","true","true"],"All tickets start folded even after fresh sign-in");
   const dialog=page.locator("#tp-ticket-dialog");
   const checkGeometry=async()=>{
    await dialog.waitFor({state:"visible"});const box=await dialog.boundingBox(),rich=await dialog.locator(".tp-rich-surface").boundingBox();
@@ -272,6 +277,7 @@ try{
   assert.equal(await page.evaluate(()=>window.uploads.length),1);
   assert.match(await page.evaluate(()=>window.uploads[0].path),/^5\/u\/[a-f0-9-]{36}-Screenshot-[a-f0-9-]+\.png$/);
   assert.equal(await page.evaluate(()=>window.uploads[0].opts.contentType),"image/png");
+  await expandCard(5);
   await card(5).locator('[data-tp-action="files"]').click();
   await dialog.getByRole("button",{name:"Bild ansehen"}).click();
   await page.waitForFunction(()=>document.querySelector("[data-attachment-preview] img")?.naturalWidth===32);
@@ -297,6 +303,7 @@ try{
   await dialog.locator("#tp-ticket-cancel").click();
   // A second palette uses the same dimensions and theme variables.
   await page.evaluate(()=>window.theme({background:"#0b2433",surface:"#193645",text:"#e9faff",accent:"#80d6e8",secondary:"#accdff"}));
+  await expandCard(1);
   await card(1).locator('[data-tp-action="edit-description"]').click();await checkGeometry();
   assert.equal(await dialog.locator('[name="title"]').inputValue(),"Dringend");
   assert.equal(await dialog.locator('[name="work_category"]').inputValue(),"IT");
@@ -342,6 +349,7 @@ try{
   await latestTicket.press("Enter");
   await dialog.waitFor({state:"hidden"});
   await card(17).waitFor();
+  assert.equal(await card(17).locator(".tp-ticket-description").isVisible(),true,"Direct navigation expands the target ticket");
   assert.equal(await card(17).evaluate(el=>el===document.activeElement),true);
   assert.equal(await page.locator("#tp-ticket-status").inputValue(),"");
   assert.equal(prompts,0,"Picking a company alone does not require confirmation");
@@ -405,6 +413,27 @@ try{
   assert.equal(await card(1).locator(".tp-open-ticket-responses").count(),0,"Other ticket views stay unchanged");
   await page.locator('#content [data-ticket-category="open"]').evaluate(el=>el.click());
   const summary=card(1).locator(".tp-open-ticket-responses");
+  const fold=card(1).getByRole("button",{name:"Ticket einklappen"});
+  assert.equal(await card(1).locator(".tp-ticket-description").isVisible(),false,"Entering Open Tickets starts folded");
+  await expandCard(1);
+  const beforeFold=await card(1).boundingBox();
+  await fold.click();
+  const expand=card(1).getByRole("button",{name:"Ticket aufklappen"});
+  assert.equal(await expand.getAttribute("aria-expanded"),"false");
+  assert.equal(await card(1).locator(".tp-ticket-description").isVisible(),false);
+  assert.equal(await card(1).locator(".tp-ticket-actions").isVisible(),false);
+  assert.equal(await card(1).locator(".tp-ticket-company").isVisible(),true);
+  assert.equal(await card(1).locator("h3").isVisible(),true);
+  assert.equal(await card(1).locator(".tp-ticket-priority").isVisible(),true);
+  assert.equal(await card(1).locator(".tp-ticket-captured time").getAttribute("datetime"),"2026-12-01T08:00:00Z");
+  assert.equal(await card(1).locator(".tp-ticket-captured").isVisible(),true);
+  assert.equal(await summary.isVisible(),true,"Open assignment cues remain visible");
+  assert.ok((await card(1).boundingBox()).height<beforeFold.height);
+  assert.equal(await card(2).locator(".tp-ticket-description").isVisible(),false,"Other tickets stay folded");
+  await expand.press("Enter");
+  assert.equal(await fold.getAttribute("aria-expanded"),"true");
+  assert.equal(await card(1).locator(".tp-ticket-description").isVisible(),true);
+  assert.equal(await card(1).locator(".tp-ticket-captured").isVisible(),false);
   await summary.waitFor();
   const names=selector=>selector.locator(".tp-open-ticket-name").allTextContents();
   const symbols=selector=>selector.locator(".tp-open-ticket-symbol").allTextContents();

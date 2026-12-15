@@ -39,6 +39,8 @@ try{
  const page=await browser.newPage(); for(const viewport of [{width:1440,height:900},{width:390,height:844}]){
   await page.setViewportSize(viewport);const errors=[];const track=e=>errors.push(e.message);page.on("pageerror",track);
   await page.goto("http://127.0.0.1:"+server.address().port);await page.waitForFunction(()=>window.ready);
+  const expand=page.locator('.tp-ticket-card .tp-ticket-fold[aria-expanded="false"]');
+  if(await expand.count())await expand.click();
   const control=name=>page.locator('.tp-ticket-card [data-tp-action="'+name+'"]');
   const styles=el=>el.evaluate(n=>{const s=getComputedStyle(n);return [s.backgroundImage,s.borderTopColor,s.color,s.minHeight,s.fontSize]});
   const actions=["close","task","comment","reassign","files","edit-comment","delete-comment","device","open-file"];

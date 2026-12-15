@@ -524,3 +524,14 @@ dialog.tp-sla-dialog{box-sizing:border-box;width:min(1140px,calc(100vw - 24px));
 .tp-sla-row{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
 .tp-sla-row .tp-sla-agreement{flex:1;min-width:0}
 .tp-sla-row .tp-sla-edit{display:inline-grid;place-items:center;flex:0 0 auto;min-width:40px;min-height:40px;color:var(--season-accent,var(--season-ui-accent,#eb9eff));border-color:var(--season-border,var(--season-ui-border,#795787))}
+
+/* Ticket cards: collapse details without changing ticket data or the open-assignee cue. */
+.tp-ticket-card .tp-ticket-fold{display:grid;place-items:center;flex:none;width:34px;height:34px;padding:0;border:1px solid var(--season-ui-border,#63436e);border-radius:8px;background:var(--season-ui-raised,#443052);color:var(--season-ui-accent,#ff92c8);cursor:pointer}
+.tp-ticket-card .tp-ticket-fold:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+.tp-ticket-card[data-ticket-folded="true"] .tp-ticket-fold svg{transform:rotate(180deg)}
+.tp-ticket-card .tp-ticket-head-actions{gap:clamp(4px,1vw,12px)}
+.tp-ticket-card > h3{overflow-wrap:anywhere}
+.tp-ticket-card > .tp-ticket-captured{display:none;font-size:.82rem}
+.tp-ticket-card[data-ticket-folded="true"] > .tp-ticket-captured{display:block}
+.tp-ticket-card[data-ticket-folded="true"] > :not(.tp-ticket-head,h3,.tp-ticket-captured,.tp-open-ticket-responses),
+.tp-ticket-card[data-ticket-folded="true"] :is(.tp-ticket-number,.tp-ticket-edit-description){display:none}
