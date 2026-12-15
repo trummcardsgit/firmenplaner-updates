@@ -1,3 +1,4 @@
+import {applyCompanyColor} from "./company-color.js";
 // The native select remains the source of permitted companies and the submitted value.
 const selector='select#entry-company,select#task-company-filter,select#tp-project-company,select#tp-project-company-choice,select#tp-ticket-firm,select#tp21-company,select[name="company"],select[name="company_id"],select[data-device-filter="firm"]';
 const normalize=s=>String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLocaleLowerCase("de").trim();
@@ -6,7 +7,7 @@ export function matchingCompanies(options,query=""){
  return Array.from(options).filter(o=>!o.disabled&&!o.hidden&&words.every(w=>normalize(o.text).includes(w)))
   .sort((a,b)=>a.value===b.value?0:a.value===""?-1:b.value===""?1:a.text.localeCompare(b.text,"de",{numeric:true,sensitivity:"base"}));
 }
-export function installCompanySearch(doc){
+export function installCompanySearch(doc,lookupCompany=()=>undefined){
  const win=doc.defaultView,viewport=win.visualViewport,mounted=new WeakMap();let sequence=0,current=null;
  function mount(select){
   if(mounted.has(select))return mounted.get(select);
@@ -22,6 +23,7 @@ export function installCompanySearch(doc){
   let opened=false,results=[],active=-1,restoringFocus=false;
   const selected=()=>select.selectedOptions[0]?.text||"";
   function sync(){
+   applyCompanyColor(input,lookupCompany(select.value)?.display_color);
    if(input.disabled!==select.disabled){input.disabled=select.disabled;if(input.disabled&&opened)close();}
    if(!opened)input.value=selected();
   }
@@ -57,12 +59,16 @@ export function installCompanySearch(doc){
   function close(){
    opened=false;if(current===controller)current=null;
    if(topLayer&&popup.matches(":popover-open"))popup.hidePopover();
-   popup.hidden=true;feedback.hidden=true;input.setAttribute("aria-expanded","false");input.removeAttribute("aria-activedescendant");input.value=selected();active=-1;
+   popup.hidden=true;feedback.hidden=true;input.setAttribute("aria-expanded","false");input.removeAttribute("aria-activedescendant");input.value=selected();active=-1;sync();
   }
   function annotate(item,option){
-   if(option.dataset.sla!=="true"||item.querySelector(".tp-sla-badge"))return;
-   const name=doc.createElement("span"),tag=doc.createElement("span"),icon=doc.createElement("img");
-   name.className="tp-company-name";name.textContent=option.text;
+   const color=lookupCompany(option.value)?.display_color,hasSla=option.dataset.sla==="true";
+   if(!color&&!hasSla&&!item.querySelector(".tp-company-name"))return;
+   let name=item.querySelector(".tp-company-name");
+   if(!name){name=doc.createElement("span");name.className="tp-company-name tp-company-colored-label";name.textContent=option.text;item.replaceChildren(name);}
+   applyCompanyColor(name,color);
+   if(!hasSla||item.querySelector(".tp-sla-badge"))return;
+   const tag=doc.createElement("span"),icon=doc.createElement("img");
    tag.className="tp-sla-badge";icon.src="./icons/hd-sla.svg";icon.alt="";
    tag.append(icon,doc.createTextNode("SLA"));item.replaceChildren(name,tag);
    item.setAttribute("aria-label",option.text+" · SLA hinterlegt");

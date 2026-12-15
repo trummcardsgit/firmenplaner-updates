@@ -1,3 +1,4 @@
+import {companyById,companyLabel,uniqueCompanyByName} from "./company-color.js";
 import {createSlaCenter} from "./sla.js";
 import {createExchangeInbox} from "./exchange-inbox.js";
 import {createEntryTextEditor,entryPlainText,entryTextHtml} from "./entry-text-editor.js";
@@ -120,7 +121,7 @@ async function loadMenuPreferences(uid){
 }
 const ticketCenter=createTicketCenter({db,userId:()=>state.user?.id,isAdmin:()=>state.isAdmin,notice,fail,refreshApp:load,ticketOrder:()=>menuPrefs.ticket_order,customizeOrder:()=>openMenuEditor(true),uploadConfig:cfg,canOpenMailDraft:()=>allowedMenu("mailinbox",state.isAdmin),openExistingFromMail:id=>{const url=new URL(location.href);url.searchParams.set("ticket",id);history.replaceState(null,"",url);nav("tickets");},openDevice:id=>{nav("devices");void devices.open(id);}});
 const slaCenter=createSlaCenter({document,db,userId:()=>state.user?.id,companies:()=>state.companies,notice,fail});
-const mailInbox=createExchangeInbox({document,db,allowed:()=>!!state.user&&allowedMenu("mailinbox",state.isAdmin),openDraft:ticketCenter.openMailDraft,notice});
+const mailInbox=createExchangeInbox({document,db,allowed:()=>!!state.user&&allowedMenu("mailinbox",state.isAdmin),openDraft:ticketCenter.openMailDraft,companies:()=>state.companies,notice});
 const devices=createDeviceCenter({db,config:cfg,userId:()=>state.user?.id,isAdmin:()=>state.isAdmin,companies:()=>state.companies,members:()=>state.members,openTicket:id=>{const url=new URL(location.href);url.searchParams.set("ticket",id);history.replaceState(null,"",url);nav("tickets");},notice,fail});
 const adminCenter=createAdminCenter({db,userId:()=>state.user?.id,isAdmin:()=>state.isAdmin,notice,fail,settingsPanel:()=>invitePanel(),cancelInvitation:async row=>{
  const {data:{session}}=await db.auth.getSession();
@@ -178,7 +179,8 @@ const esc=x=>String(x??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&
 const fmt=x=>x?new Date(x).toLocaleString("de-AT",{day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"}):"–";
 const inDate=x=>{if(!x)return "";const d=new Date(x),p=x=>String(x).padStart(2,"0");return d.getFullYear()+"-"+p(d.getMonth()+1)+"-"+p(d.getDate())+"T"+p(d.getHours())+":"+p(d.getMinutes());};
 const iso=x=>x?new Date(x).toISOString():null;
-const company=id=>state.companies.find(c=>c.id===id)?.name||"Unbekannte Firma";
+const companyRow=id=>companyById(state.companies,id);
+const company=id=>companyRow(id)?.name||"Unbekannte Firma";
 const active=()=>state.entries.filter(x=>x.kind==="task"&&x.status==="open");
 const overdue=e=>e.kind==="task"&&e.status==="open"&&e.due_at&&Date.parse(e.due_at)<Date.now();
 const today=e=>e.due_at&&new Date(e.due_at).toDateString()===new Date().toDateString();
@@ -426,7 +428,7 @@ function nav(view){if(!state.user||(view!=="account"&&!allowedMenu(view,state.is
 bindMenuGroups(document);
 document.querySelectorAll("[data-view]").forEach(b=>b.addEventListener("click",()=>nav(b.dataset.view)));
 function chip(value,extra){return '<span class="pill '+(extra||"")+'">'+esc(value)+"</span>";}
-function row(e){let meta=chip(company(e.company_id),"gold")+chip(e.kind==="note"?"Notiz":"Aufgabe")+(e.kind==="task"?workCategoryBadge(e.work_category):"");
+function row(e){let meta='<span class="pill gold">'+companyLabel(companyRow(e.company_id))+'</span>'+chip(e.kind==="note"?"Notiz":"Aufgabe")+(e.kind==="task"?workCategoryBadge(e.work_category):"");
 if(e.kind==="task"&&e.project_id)meta+=chip("📁 "+features.projectName(e.project_id),"");
 if(e.kind==="task")meta+=chip(e.status==="done"?"Erledigt":overdue(e)?"Überfällig":"Offen",e.status==="done"?"green":overdue(e)?"red":"");
 if(e.priority==="high")meta+=chip("Dringend","red");
@@ -462,7 +464,7 @@ function solutionResults(){
  return '<div class="panel"><h2>📖 Lösungsdatenbank</h2><p>Hier findest du dokumentierte Problemlösungen aus erledigten Aufgaben und Tickets.</p>'+
  '<div class="toolbar"><input id="search" type="search" aria-label="Lösungen durchsuchen" placeholder="Problem, Fehlermeldung oder Lösungsbegriff suchen …" value="'+esc(state.search)+'"><select id="solution-category-filter" aria-label="Lösungen nach Kategorie filtern">'+workCategoryOptions(state.solutionCategory,true)+'</select></div>'+
  '<p class="counter" style="margin-top:10px">'+filtered.length+' Lösungen gefunden</p></div>'+
- (filtered.length?filtered.map(s=>'<article class="item"><div class="meta"><span class="pill gold">'+esc(s.company_name||"Ohne Firma")+'</span>'+workCategoryBadge(s.work_category)+(s.source_ticket_id!=null?'<span class="pill">Ticket #'+esc(s.source_ticket_id)+'</span>':'')+'<span>'+esc(fmt(s.updated_at))+'</span></div>'+
+ (filtered.length?filtered.map(s=>'<article class="item"><div class="meta"><span class="pill gold">'+companyLabel(uniqueCompanyByName(state.companies,s.company_name),s.company_name||"Ohne Firma")+'</span>'+workCategoryBadge(s.work_category)+(s.source_ticket_id!=null?'<span class="pill">Ticket #'+esc(s.source_ticket_id)+'</span>':'')+'<span>'+esc(fmt(s.updated_at))+'</span></div>'+
  '<h3>'+esc(s.problem_title)+'</h3><p class="muted">Erstellt von: '+memberLabel(s.owner_id,state.members?.find(m=>m.user_id===s.owner_id)?.display_name||"Ehemaliger Mitarbeiter")+'</p>'+
  (s.problem_description?'<p><strong>Problembeschreibung:</strong> '+esc(s.problem_description)+'</p>':'')+
  '<div style="border-left:3px solid var(--season-success,#e2af48);padding:12px;background:var(--season-raised,#242630);border-radius:9px"><strong>✔ Lösung</strong><p style="margin:8px 0 0;white-space:pre-wrap">'+esc(s.solution_text)+'</p></div>'+
@@ -491,7 +493,7 @@ function openResolution(entry){
  toggleSolutionFields();
  $("solution-dialog").showModal();
 }
-function companies(){return '<div class="toolbar"><button id="new-company" class="primary">+ Firma anlegen</button><span class="counter">'+state.companies.length+' gemeinsame Firmen</span></div><div class="grid2">'+(state.companies.map(c=>'<article class="item"><h3 class="company-badge">'+esc(c.name)+'</h3>'+companyContactsMarkup(c)+'<span class="counter">'+state.entries.filter(e=>e.company_id===c.id&&e.kind==="task"&&e.status==="open").length+' eigene offene Aufgaben</span><div class="actions">'+companyEditButton(c)+(state.isAdmin?'<button data-company-delete="'+esc(c.id)+'" class="danger">Löschen</button>':'')+'</div></article>').join("")||'<div class="empty">Noch keine Firma angelegt.</div>')+"</div>";}
+function companies(){return '<div class="toolbar"><button id="new-company" class="primary">+ Firma anlegen</button><span class="counter">'+state.companies.length+' gemeinsame Firmen</span></div><div class="grid2">'+(state.companies.map(c=>'<article class="item"><h3 class="company-badge">'+companyLabel(c)+'</h3>'+companyContactsMarkup(c)+'<span class="counter">'+state.entries.filter(e=>e.company_id===c.id&&e.kind==="task"&&e.status==="open").length+' eigene offene Aufgaben</span><div class="actions">'+companyEditButton(c)+(state.isAdmin?'<button data-company-delete="'+esc(c.id)+'" class="danger">Löschen</button>':'')+'</div></article>').join("")||'<div class="empty">Noch keine Firma angelegt.</div>')+"</div>";}
 function invitePanel(){
  const admin=state.isAdmin?
  '<div class="panel"><h2>Benutzer einladen</h2><p>Nur du als Administrator kannst weitere Personen freischalten. Erstelle einen persönlichen Aktivierungscode und übergib ihn vertraulich. Neue Konten erhalten die Mitarbeiterrolle.</p>'+
@@ -851,4 +853,4 @@ document.addEventListener("visibilitychange",()=>{if(!document.hidden&&navigator
 window.addEventListener("online",refreshSeason);
 if("serviceWorker" in navigator)navigator.serviceWorker.addEventListener("controllerchange",()=>{seasonPwaRevision="";refreshSeason();});
 
-installCompanySearch(document);
+installCompanySearch(document,id=>companyById(state.companies,id));

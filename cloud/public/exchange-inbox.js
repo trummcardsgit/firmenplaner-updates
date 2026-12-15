@@ -1,6 +1,7 @@
+import {companyById,companyLabel} from "./company-color.js";
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const stamp=new Intl.DateTimeFormat("de-AT",{dateStyle:"medium",timeStyle:"short",timeZone:"Europe/Vienna"});
-export function createExchangeInbox({document,db,allowed,openDraft,notice}){
+export function createExchangeInbox({document,db,allowed,openDraft,notice,companies=()=>[]}){
  let archived=false,version=0,syncing=false,syncResult=null;
  const root=()=>document.getElementById("tp-exchange-inbox");
  function page(){return '<section id="tp-exchange-inbox" class="tp-ticket-panel"><p role="status">E-Mail-Vorschläge werden geladen …</p></section>';}
@@ -43,7 +44,7 @@ export function createExchangeInbox({document,db,allowed,openDraft,notice}){
    el.innerHTML=controls+resultMarkup()+'<p class="muted">Nur Vorschläge. Es werden keine E-Mails verschickt, verschoben oder gelöscht.</p>'+
     (rows.length?'<div class="tp-mail-list">'+rows.map((m,i)=>{
      const time=new Date(m.received_at);
-     return '<article class="tp-ticket-card tp-ticket-panel"><div class="tp-ticket-head"><div><h3>'+esc(m.subject)+'</h3><small>'+esc(m.sender||"Unbekannter Absender")+' · '+esc(Number.isFinite(time.getTime())?stamp.format(time):"")+'</small></div><span class="tp-ticket-company">'+esc(m.company_name||"Firma manuell zuordnen")+'</span></div>'+
+     return '<article class="tp-ticket-card tp-ticket-panel"><div class="tp-ticket-head"><div><h3>'+esc(m.subject)+'</h3><small>'+esc(m.sender||"Unbekannter Absender")+' · '+esc(Number.isFinite(time.getTime())?stamp.format(time):"")+'</small></div><span class="tp-ticket-company">'+companyLabel(companyById(companies(),m.company_id),m.company_name||"Firma manuell zuordnen")+'</span></div>'+
      '<details class="tp-mail-text"><summary>E-Mail-Text anzeigen</summary><p>'+esc(m.body||"Kein Nachrichtentext.")+'</p></details><div class="tp-ticket-actions">'+(archived?'<button type="button" class="subtle tp-mail-action" data-mail-action="restore" data-mail-row="'+i+'">Wiederherstellen</button>':'<button type="button" class="primary tp-mail-action" data-mail-action="adopt" data-mail-row="'+i+'">Als Ticket übernehmen</button><button type="button" class="subtle tp-mail-action" data-mail-action="discard" data-mail-row="'+i+'">Ticket verwerfen</button>')+'</div></article>';
     }).join("")+'</div>':'<p role="status">'+(archived?"Keine verworfenen Vorschläge.":"Keine offenen E-Mail-Vorschläge. Neue Einträge erscheinen nach dem Postfachimport.")+'</p>');
    bind();

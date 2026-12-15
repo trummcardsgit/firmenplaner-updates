@@ -1,3 +1,4 @@
+import {companyById,companyLabel} from "./company-color.js";
 import {ticketTextHtml,ticketEditorMarkup,mountTicketEditor,syncTicketEditor} from "./ticket-text-editor.js";
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const icon='<img src="./icons/hd-sla.svg" alt="" width="24" height="24">';
@@ -17,7 +18,7 @@ export function companySlaOptions(companies,rows,empty="Firma auswählen"){
  const ids=new Set(rows.map(r=>String(r.company_id)));
  return '<option value="">'+esc(empty)+'</option>'+companies.slice().sort((a,b)=>compare(a.name,b.name)).map(c=>'<option value="'+esc(c.id)+'"'+(ids.has(String(c.id))?' data-sla="true"':'')+'>'+esc(c.name)+'</option>').join("");
 }
-const agreement=(row,label="")=>'<details class="tp-sla-agreement"><summary><strong>'+esc(row.title)+'</strong>'+(label?'<span>'+esc(label)+'</span>':"")+'</summary><div class="tp-rich-content">'+ticketTextHtml(row.body)+'</div></details>';
+const agreement=(row,label="",firm)=>'<details class="tp-sla-agreement"><summary><strong>'+esc(row.title)+'</strong>'+(label?'<span>'+companyLabel(firm,label)+'</span>':"")+'</summary><div class="tp-rich-content">'+ticketTextHtml(row.body)+'</div></details>';
 export const ticketSlaMarkup='<section class="tp-ticket-sla" data-ticket-sla hidden aria-label="SLA der ausgewählten Firma"></section>';
 export function mountTicketSla(form,db){
  const select=form.elements.company,panel=form.querySelector("[data-ticket-sla]");
@@ -49,7 +50,7 @@ export function createSlaCenter({document,db,userId,companies,notice,fail}){
   const name=row=>names.get(String(row.company_id))||"Unbekannte Firma";
   const list=rows.filter(r=>!company||String(r.company_id)===company).sort((a,b)=>direction*compare(name(a),name(b))||compare(a.title,b.title)||String(a.id).localeCompare(String(b.id)));
   const target=el.querySelector("[data-sla-list]");
-  target.innerHTML=list.length?list.map(r=>'<article class="tp-ticket-panel tp-sla-row">'+agreement(r,name(r))+'<button type="button" class="tp-ticket-edit-description tp-sla-edit" data-sla-edit="'+esc(r.id)+'" aria-label="SLA bearbeiten: '+esc(r.title)+'" title="SLA bearbeiten">'+pencil+'</button></article>').join(""):'<p class="tp-ticket-panel">'+(company?"Für diese Firma ist noch kein SLA hinterlegt.":"Noch keine SLAs hinterlegt.")+'</p>';
+  target.innerHTML=list.length?list.map(r=>'<article class="tp-ticket-panel tp-sla-row">'+agreement(r,name(r),companyById(companies(),r.company_id))+'<button type="button" class="tp-ticket-edit-description tp-sla-edit" data-sla-edit="'+esc(r.id)+'" aria-label="SLA bearbeiten: '+esc(r.title)+'" title="SLA bearbeiten">'+pencil+'</button></article>').join(""):'<p class="tp-ticket-panel">'+(company?"Für diese Firma ist noch kein SLA hinterlegt.":"Noch keine SLAs hinterlegt.")+'</p>';
   for(const button of target.querySelectorAll("[data-sla-edit]")){
    button.onclick=()=>{
     const row=rows.find(r=>String(r.id)===button.dataset.slaEdit);

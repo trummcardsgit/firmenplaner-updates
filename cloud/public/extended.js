@@ -1,3 +1,4 @@
+import {companyById,companyLabel} from "./company-color.js";
 
 import {runTableCommand,TABLE_MAX_ROWS,TABLE_MAX_COLS} from "./table-editor.js";
 const BUCKET="tp-private-files";
@@ -242,7 +243,7 @@ export function createFeatures({db,state,esc,fmt,notice,fail,refresh,company,ope
    const count=validDocs().filter(d=>d.project_id===p.id).length+validFiles().filter(f=>f.project_id===p.id).length;
    const tasks=projectTaskRows(p.id);
    const openTasks=tasks.filter(t=>t.status==="open").length;
-   html+='<div class="item"><div class="meta"><span class="pill gold">'+esc(company(p.company_id))+'</span><span class="pill">'+esc({active:"Aktiv",paused:"Pausiert",done:"Abgeschlossen"}[p.status]||p.status)+'</span></div>';
+   html+='<div class="item"><div class="meta"><span class="pill gold">'+companyLabel(companyById(state.companies,p.company_id),company(p.company_id))+'</span><span class="pill">'+esc({active:"Aktiv",paused:"Pausiert",done:"Abgeschlossen"}[p.status]||p.status)+'</span></div>';
    if(!owns(p))html+='<p class="muted">Mit dir geteilt</p>';
    html+='<h3>'+esc(p.name)+'</h3><p>'+esc(p.summary||htmlText(p.content_html).slice(0,200)||"Noch keine Projektnotizen")+'</p>';
    html+='<div class="actions"><button type="button" data-project-open="'+p.id+'">Projekt öffnen</button>'+(owns(p)?shareButton(p.id)+'<button type="button" class="subtle danger" data-project-delete="'+p.id+'">Projekt löschen</button>':"")+'<span class="tp-project-count">'+openTasks+' offene Aufgaben</span><span class="muted">'+tasks.length+' Aufgaben · '+count+' Dokumente/Dateien</span></div></div>';

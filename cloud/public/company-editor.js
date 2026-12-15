@@ -1,3 +1,4 @@
+import {applyCompanyColor,companyColor} from "./company-color.js";
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 export function companyContactsMarkup(c){
  const contact=(suffix,n)=>{const name=c["contact"+suffix],email=c["email"+suffix],phone=c["phone"+suffix];const tel=String(phone||"").replace(/[^+0-9]/g,"");return '<div class="tp-company-contact"><small>Ansprechpartner '+n+'</small><strong>'+esc(name||"–")+'</strong>'+(email?'<a href="mailto:'+esc(encodeURIComponent(email).replace(/%40/g,"@"))+'">'+esc(email)+'</a>':'')+(phone?'<a href="tel:'+esc(tel)+'">'+esc(phone)+'</a>':'')+'</div>';};
@@ -5,12 +6,15 @@ export function companyContactsMarkup(c){
 }
 export function createCompanyEditor({document,db,userId,notice,fail,refresh}){
  const $=id=>document.getElementById(id),dialog=$("company-editor"),form=$("company-form"),password=$("company-phone-password"),status=$("company-secret-status"),eye=$("company-secret-eye"),copy=$("company-secret-copy"),clear=$("company-secret-clear");
+ const useColor=$("company-use-color"),color=$("company-color"),preview=$("company-color-preview");
+ function drawColor(){color.disabled=!useColor.checked;preview.textContent=$("company-name").value.trim()||"Vorschau";applyCompanyColor(preview,useColor.checked?color.value:null);}
+ useColor.addEventListener("change",drawColor);color.addEventListener("input",drawColor);$("company-name").addEventListener("input",drawColor);
  let generation=0,dirty=false,loaded=false,busy=false;
  const setStatus=s=>{status.textContent=s;};
  function hide(){password.type="password";eye.textContent="👁 Anzeigen";eye.setAttribute("aria-label","Telefonkennwort anzeigen");}
  function wipe(){generation++;password.value="";hide();dirty=false;loaded=false;setStatus("");}
  function reset(){wipe();if(dialog.open)dialog.close();}
- function open(c){wipe();$("company-id").value=c?.id||"";for(const k of ["name","contact","phone","email","contact2","phone2","email2"])$("company-"+k).value=c?.[k]||"";password.placeholder=c?"Unverändert – zum Anzeigen das Augen-Icon nutzen":"Optional";clear.disabled=!c;copy.disabled=!c;dialog.showModal();}
+ function open(c){wipe();$("company-id").value=c?.id||"";for(const k of ["name","contact","phone","email","contact2","phone2","email2"])$("company-"+k).value=c?.[k]||"";const savedColor=companyColor(c?.display_color);useColor.checked=!!savedColor;color.value=savedColor||"#59b9ef";drawColor();password.placeholder=c?"Unverändert – zum Anzeigen das Augen-Icon nutzen":"Optional";clear.disabled=!c;copy.disabled=!c;dialog.showModal();}
  async function readPassword(){
   if(loaded||dirty||!$("company-id").value)return password.value;
   const u=userId(),e=generation,company=$("company-id").value;
@@ -27,6 +31,7 @@ export function createCompanyEditor({document,db,userId,notice,fail,refresh}){
  form.addEventListener("submit",async e=>{
   e.preventDefault();if(busy||!userId())return;
   const u=userId(),token=generation,id=$("company-id").value,values=Object.fromEntries(["name","contact","phone","email","contact2","phone2","email2"].map(k=>[k,$("company-"+k).value.trim()]));
+  values.display_color=useColor.checked?companyColor(color.value):null;
   const secret=password.value,change=dirty,b=form.querySelector("button.primary");busy=true;b.disabled=true;
   const current=()=>dialog.open&&generation===token&&userId()===u;
   try{

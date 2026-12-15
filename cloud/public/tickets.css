@@ -535,3 +535,11 @@ dialog.tp-sla-dialog{box-sizing:border-box;width:min(1140px,calc(100vw - 24px));
 .tp-ticket-card[data-ticket-folded="true"] > .tp-ticket-captured{display:block}
 .tp-ticket-card[data-ticket-folded="true"] > :not(.tp-ticket-head,h3,.tp-ticket-captured,.tp-open-ticket-responses),
 .tp-ticket-card[data-ticket-folded="true"] :is(.tp-ticket-number,.tp-ticket-edit-description){display:none}
+
+/* A custom company color affects text only, not the season surfaces. */
+.tp-company-colored-label[data-company-color],
+.tp-company-search-input[data-company-color]:not(:focus),
+#company-color-preview[data-company-color]{color:var(--tp-company-ink)!important}
+.tp-company-color-fields{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:.35rem 0}
+.tp-company-color-fields label{display:flex;align-items:center;gap:.45rem;margin:0}
+#company-color{width:3.2rem;min-height:2rem;padding:.15rem;cursor:pointer}

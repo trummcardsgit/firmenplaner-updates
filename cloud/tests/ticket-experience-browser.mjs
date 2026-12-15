@@ -18,13 +18,13 @@ import {applySeasonDesign} from "/PREFIXseason-design.js";
 import {installCompanySearch} from "/PREFIXcompany-search.js";
 import {createExchangeInbox} from "/PREFIXexchange-inbox.js";
 import {createSlaCenter} from "/PREFIXsla.js";
-installCompanySearch(document);
+installCompanySearch(document,id=>fixture.tp_companies.find(c=>String(c.id)===id));
 const fixture={tp_tickets:[
 {id:1,title:"Dringend",description:"- [ ] Prüfen",priority:"urgent",created_at:"2026-12-01T08:00:00Z",status:"open",creator_id:"u",company_id:"c",work_category:"IT"},
 {id:2,title:"Niedrig",description:"Beispiel",priority:"low",created_at:"2026-12-02T08:00:00Z",status:"open",creator_id:"u",company_id:"c",work_category:"IT"},
 {id:3,title:"Hoch",description:"Beispiel",priority:"high",created_at:"2026-11-30T08:00:00Z",status:"open",creator_id:"u",company_id:"c",work_category:"Softline"},
 {id:4,title:"Normal",description:"Beispiel",priority:"normal",created_at:"2026-12-01T09:00:00Z",status:"open",creator_id:"u",company_id:"c",work_category:"Sonstiges"}],
-tp_companies:[{id:"c",name:"LGH Hippach"},{id:"b",name:"Müller Innsbruck"},...Array.from({length:18},(_,i)=>({id:"long-"+i,name:"Zentrale "+(i+1)+" mit einem sehr langen Firmennamen für die Layoutprüfung"}))],tp_members:[{user_id:"u",active:true,display_name:"Test"}],tp_ticket_events:[{id:1,ticket_id:1,kind:"comment",actor_id:"u",created_at:"2026-12-01T10:00:00Z",message:"  Alte Zeile\\n\\n    - [[b]]Eingerückte Liste[[/b]]\\n<img src=x onerror=alert(1)>"}]};
+tp_companies:[{id:"c",name:"LGH Hippach",display_color:"#4466aa"},{id:"b",name:"Müller Innsbruck"},...Array.from({length:18},(_,i)=>({id:"long-"+i,name:"Zentrale "+(i+1)+" mit einem sehr langen Firmennamen für die Layoutprüfung"}))],tp_members:[{user_id:"u",active:true,display_name:"Test"}],tp_ticket_events:[{id:1,ticket_id:1,kind:"comment",actor_id:"u",created_at:"2026-12-01T10:00:00Z",message:"  Alte Zeile\\n\\n    - [[b]]Eingerückte Liste[[/b]]\\n<img src=x onerror=alert(1)>"}]};
 const mailRows=[
  {id:"mail-1",subject:"Etikettendrucker aus Mail",sender:"support@example.test",body:"Bitte prüfen. <img src=x onerror=alert(1)>",company_id:"c",company_name:"LGH Hippach",received_at:"2026-12-03T08:30:00Z",state:"pending"},
  {id:"mail-2",subject:"Ohne Firmenzuordnung",sender:"unknown@example.test",body:"Dies ist eine Testmail.",received_at:"2026-12-03T08:10:00Z",state:"pending"}];
@@ -151,6 +151,8 @@ try{
    if(await target.isVisible())await target.click();
   };
   assert.deepEqual(await page.locator(".tp-ticket-card").evaluateAll(cards=>cards.map(c=>c.dataset.ticketFolded)),["true","true","true","true"],"All tickets start folded even after fresh sign-in");
+  assert.equal(await card(1).locator(".tp-ticket-company [data-company-color]").evaluate(e=>getComputedStyle(e).color),"rgb(68, 102, 170)");
+  assert.equal(await card(1).locator(".tp-ticket-company [data-company-color]").evaluate(e=>getComputedStyle(e).backgroundColor),"rgba(0, 0, 0, 0)","No opaque background behind company text");
   const dialog=page.locator("#tp-ticket-dialog");
   const checkGeometry=async()=>{
    await dialog.waitFor({state:"visible"});const box=await dialog.boundingBox(),rich=await dialog.locator(".tp-rich-surface").boundingBox();
