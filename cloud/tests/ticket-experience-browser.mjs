@@ -522,6 +522,7 @@ try{
   await noSla.click();
   assert.equal(await ticketSla.isVisible(),false);
   await dialog.getByRole("button",{name:"Abbrechen"}).click();
+  {
   const category=key=>page.locator('#content [data-ticket-category="'+key+'"]').evaluate(el=>el.click());
   const one=page.locator('article[data-ticket-id="1"]'),two=page.locator('article[data-ticket-id="2"]');
   const fold=(card)=>card.locator(".tp-ticket-fold");
@@ -549,6 +550,7 @@ try{
   await fold(one).click();await page.reload();await page.waitForFunction(()=>window.ready);
   assert.equal(await isFolded(one),"true");assert.equal(await isFolded(two),"false");
   await category("all");assert.equal(await isFolded(one),"true");assert.equal(await isFolded(two),"true");
+  }
   assert.deepEqual(await page.evaluate(()=>window.errors),[]);assert.deepEqual(errors,[]);
   console.log("Chromium "+viewport.width+"x"+viewport.height+": responsive create/edit/comment dialogs, complete rounded borders, scrollable form inside rounded shell, no nested editor scrollbars, long text expansion and shrink, clipboard preview/cancel/remove/private save/edit/comment/retry, all sort modes, filter persistence, two palettes, Enter/paste whitespace, safe stored comments anchored company search expandable 3+3 ticket history and opening existing tickets without submission passed");
   await page.close();
