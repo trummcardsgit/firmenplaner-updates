@@ -73,7 +73,8 @@ window.showSla=async()=>{
  document.getElementById("content").innerHTML=sla.page();await sla.open();
 };
 window.simulateSlaUpdate=()=>{fixture.tp_company_slas[1].revision++;};
-window.showTickets=mount;
+window.showTickets=async()=>{center.setMenuVisible(true);await mount()};
+window.hideTickets=()=>{center.setMenuVisible(false);document.getElementById("content").replaceChildren()};
 window.reopen=async()=>{center.reset();center.setMenuVisible(true);await mount()};
 window.theme=palette=>applySeasonDesign(document,palette?{name:"Browser regression",assets:{},palette}:null,"tickets");
 window.seedRecent=async()=>{
@@ -92,7 +93,7 @@ window.seedResponses=async()=>{
 };
 window.otherDeclines=async()=>{fixture.tp_ticket_candidates[2].response="declined";await center.poll()};
 window.otherAccepts=async()=>{fixture.tp_ticket_candidates[2].response="accepted";fixture.tp_ticket_candidates[0].response="withdrawn";fixture.tp_tickets[0].status="accepted";await center.poll()};
-await mount();window.ready=true;`.replaceAll("PREFIX",prefix);
+center.restoreMyOnReload();center.setMenuVisible(true);await mount();window.ready=true;`.replaceAll("PREFIX",prefix);
 const types={".js":"text/javascript",".css":"text/css",".svg":"image/svg+xml",".webp":"image/webp",".png":"image/png",".avif":"image/avif",".woff2":"font/woff2"};
 const server=createServer((req,res)=>{
  const url=new URL(req.url,"http://localhost");
@@ -521,6 +522,33 @@ try{
   await noSla.click();
   assert.equal(await ticketSla.isVisible(),false);
   await dialog.getByRole("button",{name:"Abbrechen"}).click();
+  const category=key=>page.locator('#content [data-ticket-category="'+key+'"]').evaluate(el=>el.click());
+  const one=page.locator('article[data-ticket-id="1"]'),two=page.locator('article[data-ticket-id="2"]');
+  const fold=(card)=>card.locator(".tp-ticket-fold");
+  const isFolded=card=>card.getAttribute("data-ticket-folded");
+  await category("my");
+  await page.locator("#tp-ticket-status").selectOption("");
+  assert.equal(await page.locator(".tp-ticket-my-groups,.tp-ticket-split").count(),0);
+  assert.equal(await page.getByText("Beobachtet",{exact:true}).count(),0);
+  assert.equal(await isFolded(one),"true");assert.equal(await isFolded(two),"true");
+  await fold(one).click();await fold(two).click();
+  assert.equal(await isFolded(one),"false");assert.equal(await isFolded(two),"false");
+  await category("all");
+  await page.locator("#tp-ticket-status").selectOption("");
+  assert.equal(await isFolded(one),"true");assert.equal(await isFolded(two),"true");
+  await fold(one).click();
+  await category("my");
+  await page.locator("#tp-ticket-status").selectOption("");
+  assert.equal(await isFolded(one),"false");assert.equal(await isFolded(two),"false");
+  await page.evaluate(()=>window.hideTickets());await page.evaluate(()=>window.showTickets());
+  await page.locator("#tp-ticket-status").selectOption("");
+  assert.equal(await isFolded(one),"false");assert.equal(await isFolded(two),"false");
+  await page.reload();await page.waitForFunction(()=>window.ready);
+  await page.getByRole("heading",{name:"My Tickets",exact:true}).waitFor();
+  assert.equal(await isFolded(one),"false");assert.equal(await isFolded(two),"false");
+  await fold(one).click();await page.reload();await page.waitForFunction(()=>window.ready);
+  assert.equal(await isFolded(one),"true");assert.equal(await isFolded(two),"false");
+  await category("all");assert.equal(await isFolded(one),"true");assert.equal(await isFolded(two),"true");
   assert.deepEqual(await page.evaluate(()=>window.errors),[]);assert.deepEqual(errors,[]);
   console.log("Chromium "+viewport.width+"x"+viewport.height+": responsive create/edit/comment dialogs, complete rounded borders, scrollable form inside rounded shell, no nested editor scrollbars, long text expansion and shrink, clipboard preview/cancel/remove/private save/edit/comment/retry, all sort modes, filter persistence, two palettes, Enter/paste whitespace, safe stored comments anchored company search expandable 3+3 ticket history and opening existing tickets without submission passed");
   await page.close();

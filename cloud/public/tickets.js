@@ -101,6 +101,49 @@ export function createTicketCenter({db,userId,isAdmin,notice,fail,refreshApp,tic
  let data=null,tab="all",firm="",status="open",search="",sort="newest",busy=false,epoch=0,focusId="",polling=false,menuVisible=false,stats={days:"30",company:"",scope:"mine"};
  let preferences=new Map(),prefsReady=false,prefsSaving=false,prefsGeneration=0,restorePending=true;
  const expandedTickets=new Set();
+ // Use independent open states; only My Tickets survives a reload.
+ let myOpen=null;
+ const validFoldId=id=>/^[1-9]\d{0,18}$/.test(id);
+ const myFoldKey=view=>"rhtflow:my-ticket-folds:v1:"+new URL(".",view.location.href).pathname+":"+uid();
+ function expandedInMy(){
+  if(!myOpen){
+   myOpen=new Set();
+   const view=document.defaultView;
+   try{
+    const stored=uid()?JSON.parse(view.localStorage.getItem(myFoldKey(view))||"[]"):[];
+    if(Array.isArray(stored))myOpen=new Set(stored.filter(id=>typeof id==="string"&&validFoldId(id)));
+   }catch{}
+  }
+  return myOpen;
+ }
+ function keepMyFoldState(){
+  const view=document.defaultView;
+  if(!view||!uid())return;
+  try{
+   const key=myFoldKey(view),ids=[...expandedInMy()].filter(validFoldId);
+   if(ids.length)view.localStorage.setItem(key,JSON.stringify(ids));else view.localStorage.removeItem(key);
+  }catch{}
+ }
+ function rememberReloadView(open){
+  const view=document.defaultView;
+  if(!view||!uid())return;
+  try{
+   const h=view.history,current=h.state;
+   if(open&&current?.rhtflowMyFoldOwner!==uid())h.replaceState({...current,rhtflowMyFoldOwner:uid()},"");
+   if(!open&&Object.hasOwn(current||{},"rhtflowMyFoldOwner")){
+    const next={...current};delete next.rhtflowMyFoldOwner;h.replaceState(next,"");
+   }
+  }catch{}
+ }
+ function restoreMyOnReload(){
+  const view=document.defaultView;
+  if(!view||!uid())return false;
+  try{
+   if(view.history.state?.rhtflowMyFoldOwner!==uid()||new URLSearchParams(view.location.search).has("ticket")||!expandedInMy().size)return false;
+   tab="my";restoreFilters();restorePending=true;return true;
+  }catch{return false;}
+ }
+
  let checkSave=null,clipboardDraft=null,attachmentPreview=null,mediaGeneration=0;
  const transport=ticketUploadTransport(db,uploadConfig),uploadOptions=commentId=>({commentId,transport,onProgress:p=>clipboardDraft?.progress(p)});
  const ticketDevices=id=>(data?.deviceLinks||[]).filter(l=>String(l.ticket_id)===String(id)).map(l=>(data?.devices||[]).find(d=>d.id===l.device_id)).filter(Boolean);
@@ -158,6 +201,7 @@ export function createTicketCenter({db,userId,isAdmin,notice,fail,refreshApp,tic
  }
  function setMenuVisible(visible){
   if(visible&&!menuVisible){restoreFilters();restorePending=true;}
+  if(!visible&&menuVisible)rememberReloadView(false);
   menuVisible=visible;
   const menu=document.getElementById("tp-ticket-subnav");
   if(menu)menu.hidden=!visible;
@@ -172,7 +216,7 @@ export function createTicketCenter({db,userId,isAdmin,notice,fail,refreshApp,tic
   const button=e.target.closest("[data-ticket-category]");
   if(button)selectCategory(button.dataset.ticketCategory);
  });
- function reset(){expandedTickets.clear();clearTicketMedia();stats={days:"30",company:"",scope:"mine"};epoch++;prefsGeneration++;preferences=new Map();prefsReady=false;prefsSaving=false;restorePending=true;focusId="";data=null;tab="all";firm="";status="open";search="";sort="newest";busy=false;checkSave=null;setMenuVisible(false)}
+ function reset(){expandedTickets.clear();myOpen=null;clearTicketMedia();stats={days:"30",company:"",scope:"mine"};epoch++;prefsGeneration++;preferences=new Map();prefsReady=false;prefsSaving=false;restorePending=true;focusId="";data=null;tab="all";firm="";status="open";search="";sort="newest";busy=false;checkSave=null;setMenuVisible(false)}
  async function read(background=false){
   if(hasOpenDialog()||isChecklistSaving())return;
   const u=uid(),token=++epoch;if(!u)return;const filterRevision=prefsGeneration;
@@ -232,6 +276,8 @@ export function createTicketCenter({db,userId,isAdmin,notice,fail,refreshApp,tic
    el.querySelector("#tp21-stat-refresh").onclick=()=>open();return;
   }
   const list=sortTickets(filterTickets(data.tickets.map(t=>({...t,device_search:ticketDevices(t.id).map(d=>d.inventory_number).join(" ")})),data.candidates,uid(),tab,firm,status,search),sort);
+  const personal=tab==="my",folds=personal?expandedInMy():expandedTickets;
+  if(menuVisible)rememberReloadView(personal&&list.some(t=>folds.has(String(t.id))));
   const categoryLabel=ticketCategories.find(([key])=>key===tab)?.[1]||"All Tickets";
   const running=(data.times||[]).find(r=>r.owner_id===uid()&&!r.ended_at);
   const activeTicket=running&&data.tickets.find(t=>String(t.id)===String(running.ticket_id));
@@ -249,15 +295,16 @@ export function createTicketCenter({db,userId,isAdmin,notice,fail,refreshApp,tic
    const events=data.events.filter(e=>String(e.ticket_id)===String(t.id));
    const history=events.filter(e=>e.kind!=="comment");
    const directFiles=ticketFiles(t.id),linked=ticketDevices(t.id);
-   const folded=!expandedTickets.has(String(t.id)),foldLabel=folded?"Ticket aufklappen":"Ticket einklappen";
+   const folded=!folds.has(String(t.id)),foldLabel=folded?"Ticket aufklappen":"Ticket einklappen";
    const captured=t.created_at?'<time datetime="'+esc(t.created_at)+'">'+esc(date(t.created_at))+'</time>':"–";
    return '<article data-ticket-folded="'+folded+'" data-ticket-id="'+esc(t.id)+'" class="tp-ticket-panel tp-ticket-card '+esc(t.priority)+'"><div class="tp-ticket-head"><div class="tp-ticket-identity"><small class="tp-ticket-number">#'+esc(t.id)+'</small><strong class="tp-ticket-company">'+companyMarkup(t.company_id)+'</strong></div><span class="tp-ticket-head-actions">'+(edit?'<button type="button" class="tp-ticket-edit-description" data-tp-action="edit-description" data-id="'+esc(t.id)+'" title="Ticket bearbeiten" aria-label="Ticket bearbeiten">✎</button>':'')+'<span class="tp-ticket-priority">'+esc(priorities[t.priority]||t.priority)+'</span><button type="button" class="tp-ticket-fold" aria-expanded="'+!folded+'" aria-label="'+foldLabel+'" title="'+foldLabel+'"><svg aria-hidden="true" focusable="false" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m3 10 5-5 5 5"/></svg></button></span></div><h3>'+esc(t.title)+'</h3><div class="tp-ticket-captured">Erfasst: '+captured+'</div>'+workCategoryBadge(t.work_category)+(t.recurring_series_id?'<span class="tp-recurring-badge">↻ Wiederkehrendes Ticket · '+esc(t.recurring_occurrence||"")+'</span>':"")+'<div class="tp-ticket-description tp-rich-content">'+ticketTextHtml(t.description,edit)+'</div>'+(edit&&hasTicketChecklist(t.description)?'<small class="tp-checklist-autosave" role="status">Checkliste · automatisch gespeichert</small>':'')+timerMarkup(t,data.times||[],uid())+'<div class="tp-ticket-meta"><b>'+esc(statuses[t.status]||t.status)+'</b><span>Erstellt von: '+person(t.creator_id)+'</span><span>'+esc(date(t.created_at))+'</span>'+(t.assignee_id?'<span>Bearbeiter: '+person(t.assignee_id)+'</span>':'')+'</div>'+(tab==="open"?openTicketResponseMarkup(cs,uid(),name):"")+(linked.length?'<div class="tp-device-links"><small>IT-Geräte:</small>'+linked.map(d=>'<button type="button" class="subtle" data-tp-action="device" data-id="'+esc(d.id)+'" title="'+esc(d.name)+'"><svg class="tp-season-device-icon" width="13" height="13" viewBox="0 0 16 16" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"><rect x="1.5" y="2.5" width="13" height="9" rx="1.7"/><path d="M8 11.5v2m-3 0h6"/></svg><span>'+esc(deviceLabel(d))+'</span></button>').join("")+'</div>':'')+ticketCommentsMarkup(events,person,data.files||[],uid(),isAdmin(),edit)+'<details><summary>Zuweisungen und Verlauf</summary>'+cs.map(c=>'<p>'+person(c.user_id)+' · '+esc(({pending:"Wartet",accepted:"Angenommen",declined:"Abgelehnt",withdrawn:"Anderweitig vergeben"})[c.response]||c.response)+'</p>').join("")+history.map(e=>'<div class="tp-ticket-event"><small>'+esc(date(e.created_at))+' · '+(e.actor_id?person(e.actor_id):"System")+' · '+esc(({created:"Erstellt",accepted:"Angenommen",declined:"Abgelehnt",closed:"Abgeschlossen",ticket_edited:"Ticketdaten bearbeitet",description_edited:"Beschreibung bearbeitet",five_day_reminder:"5-Tage-Erinnerung"})[e.kind]||e.kind)+'</small><div class="tp-rich-content">'+esc(e.message)+'</div></div>').join("")+'</details>'+(t.resolution?'<div class="tp-ticket-resolution"><b>Lösung</b><p>'+esc(t.resolution)+'</p></div>':'')+'<div class="tp-ticket-actions">'+(can?'<button type="button" data-tp-action="accept" data-id="'+esc(t.id)+'">✓ Annehmen</button><button type="button" data-tp-action="decline" data-id="'+esc(t.id)+'">× Ablehnen</button>':'')+(finish?'<button type="button" data-tp-action="close" data-id="'+esc(t.id)+'">Ticket abschließen</button>':'')+(t.status==="accepted"&&t.assignee_id===uid()?'<button type="button" data-tp-action="task" data-id="'+esc(t.id)+'" '+(imported?'disabled':'')+'>'+(imported?'Als Aufgabe übernommen':'Als Aufgabe übernehmen')+'</button>':'')+(t.status==="closed"&&(t.assignee_id===uid()||isAdmin())?(published?'<span class="pill green" role="status">✓ In Lösungsdatenbank übernommen</span>':'<button type="button" data-tp-action="publish" data-id="'+esc(t.id)+'">In Lösungsdatenbank übernehmen</button>'):'')+(comment?'<button type="button" data-tp-action="comment" data-id="'+esc(t.id)+'">Kommentar hinzufügen</button>':'')+((t.status!=="closed"&&(t.creator_id===uid()||t.assignee_id===uid()||isAdmin()))?'<button type="button" data-tp-action="reassign" data-id="'+esc(t.id)+'">Weiterleiten</button>':'')+(t.recurring_series_id&&t.creator_id===uid()?'<button type="button" data-tp-action="stop-recurring" data-id="'+esc(t.id)+'">Wiederholung beenden</button>':"")+'<button type="button" data-tp-action="files" data-id="'+esc(t.id)+'">📎 Anhänge'+(directFiles.length?' ('+directFiles.length+')':'')+'</button>'+'</div></article>';
   }).join("")||'<p class="tp-ticket-panel">Keine Tickets in dieser Ansicht.</p>')+'</div><dialog id="tp-ticket-dialog" class="tp-ticket-dialog"></dialog>';
   if(focusId){const match=[...el.querySelectorAll("[data-ticket-id]")].find(x=>x.dataset.ticketId===focusId);if(match){match.tabIndex=-1;match.focus({preventScroll:true});match.scrollIntoView?.({block:"center"});focusId=""}}
   el.querySelectorAll(".tp-ticket-fold").forEach(button=>button.onclick=()=>{
    const card=button.closest("[data-ticket-id]"),id=card.dataset.ticketId;
-   const folded=expandedTickets.has(id),label=folded?"Ticket aufklappen":"Ticket einklappen";
-   if(folded)expandedTickets.delete(id);else expandedTickets.add(id);
+   const folded=folds.has(id),label=folded?"Ticket aufklappen":"Ticket einklappen";
+   if(folded)folds.delete(id);else folds.add(id);
+   if(personal){keepMyFoldState();if(menuVisible)rememberReloadView(list.some(t=>folds.has(String(t.id))));}
    card.dataset.ticketFolded=String(folded);
    button.setAttribute("aria-expanded",String(!folded));button.setAttribute("aria-label",label);button.title=label;
   });
@@ -559,5 +606,5 @@ export function createTicketCenter({db,userId,isAdmin,notice,fail,refreshApp,tic
  }
  setInterval(poll,15000);
  setInterval(()=>{if(!data||!root()||document.hidden)return;root().querySelectorAll("[data-timer-ticket]").forEach(b=>{b.textContent=duration(secondsFor((data.times||[]).filter(r=>r.owner_id===uid()&&String(r.ticket_id)===b.dataset.timerTicket)));});},1000);
- return {page,open,openMailDraft,reset,poll,setMenuVisible,hasOpenDialog,isChecklistSaving};
+ return {page,open,openMailDraft,reset,poll,setMenuVisible,restoreMyOnReload,hasOpenDialog,isChecklistSaving};
 }

@@ -1,6 +1,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2.95.3";
 import * as webpush from "jsr:@negrel/webpush@0.5.0";
 import {loadTicketPush,loadLinkedTicketPush} from "./ticket-push-payload.js";
+import {dispatchRewardPush} from "./reward-push.js";
 
 const allowedOrigin = "https://trummcardsgit.github.io";
 const appUrl = "https://trummcardsgit.github.io/__APP_PATH__/";
@@ -127,6 +128,7 @@ Deno.serve(async req=>{
       return response({ok:result.sent>0,...result},result.sent>0?200:422);
     }
     if(action==="dispatch"){
+      const rewardStats=await dispatchRewardPush(url,appUrl,admin,pushServer,sendToUser);
       const {data:tasks,error}=await admin.rpc("tp_claim_due_reminders",{p_limit:50});
       if(error){console.error("Claim reminders failed",error.message);return response({error:"Could not claim reminders"},503);}
       const stats={tasks:tasks?.length||0,delivered:0,failed:0};
@@ -175,7 +177,7 @@ Deno.serve(async req=>{
           }
         }catch(e){ticketStats.failed++;console.error("Ticket push failed",String(e).slice(0,180));}
       }
-      return response({ok:true,...stats,tickets:ticketStats});
+      return response({ok:true,...stats,tickets:ticketStats,rewards:rewardStats});
     }
     return response({error:"Unknown action"},400);
   }catch(err){

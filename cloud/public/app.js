@@ -31,6 +31,7 @@ import {isTestBuild,parseArtPack,applyPremiumArt,getTestArt,installTestArt,testP
 let testArt=null,testArtLoaded=false,testArtBusy=false;
 import {trophyCabinet,toggleFavorite,announceTrophies} from "./trophies.js";
 import {createTicketCenter} from "./tickets.js";
+import {createBpXpAdmin,createBpXpDelivery} from "./bp-xp-rewards.js";
 import {createAdminCenter} from "./admin.js";
 import {createSeasonAdmin,cleanDesign,applySeasonDesign,syncSeasonPwa} from "./season-design.js";
 import {loadSeasonBackgrounds,disposeSeasonBackgrounds,seasonDisplayAssets,pruneSeasonBackgroundCache} from "./season-backgrounds.js";
@@ -123,7 +124,9 @@ const ticketCenter=createTicketCenter({db,userId:()=>state.user?.id,isAdmin:()=>
 const slaCenter=createSlaCenter({document,db,userId:()=>state.user?.id,companies:()=>state.companies,notice,fail});
 const mailInbox=createExchangeInbox({document,db,allowed:()=>!!state.user&&allowedMenu("mailinbox",state.isAdmin),openDraft:ticketCenter.openMailDraft,companies:()=>state.companies,notice});
 const devices=createDeviceCenter({db,config:cfg,userId:()=>state.user?.id,isAdmin:()=>state.isAdmin,companies:()=>state.companies,members:()=>state.members,openTicket:id=>{const url=new URL(location.href);url.searchParams.set("ticket",id);history.replaceState(null,"",url);nav("tickets");},notice,fail});
-const adminCenter=createAdminCenter({db,userId:()=>state.user?.id,isAdmin:()=>state.isAdmin,notice,fail,settingsPanel:()=>invitePanel(),cancelInvitation:async row=>{
+const bpXpDelivery=createBpXpDelivery({document,db,userId:()=>state.user?.id});
+const bpXpAdmin=createBpXpAdmin({db,userId:()=>state.user?.id,isAdmin:()=>state.isAdmin,getPass:()=>battlePass,notice,fail,onGrant:refreshCareerChallenges});
+const adminCenter=createAdminCenter({bpXpAdmin,db,userId:()=>state.user?.id,isAdmin:()=>state.isAdmin,notice,fail,settingsPanel:()=>invitePanel(),cancelInvitation:async row=>{
  const {data:{session}}=await db.auth.getSession();
  if(!session?.access_token)throw new Error("Bitte neu anmelden.");
  const res=await fetch(cfg.supabaseUrl+"/functions/v1/tp-activation-invite",{method:"POST",headers:{"content-type":"application/json","apikey":cfg.supabasePublishableKey,"authorization":"Bearer "+session.access_token},body:JSON.stringify({action:"cancel",user_id:row.user_id,email:row.email})});
@@ -233,6 +236,7 @@ async function load(){
  if(state.user?.id!==loadingUser)return;
  if(membership.error)throw membership.error;
  if(!membership.data?.active){await db.auth.signOut();showApp(null);notice("Konto noch nicht freigeschaltet oder gesperrt.");return;}
+ const bpXpStartup=bpXpDelivery.start(loadingUser).catch(e=>console.warn("Battle-Pass-Rewards",e));
  const [a,b,adminStatus,sol,pushDevices,gameProfile,xpEvents,members,awardRows,closedTickets]=await Promise.all([
   db.from("tp_companies").select("*").order("name"),
   db.from("tp_entries").select("*").order("created_at",{ascending:false}),
@@ -283,9 +287,9 @@ async function load(){
  if(state.user?.id!==loadingUser)return;
  await refreshCareerChallenges(loadingUser);
  if(state.user?.id!==loadingUser)return;
- render();memberAvatars.refresh();
+ render();memberAvatars.refresh();await bpXpStartup;
 }
-function showApp(user){if(state.user?.id!==user?.id){$("content").replaceChildren();mailInbox.reset();slaCenter.reset();state.view="dashboard";state.search="";state.filter="all";state.solutionCategory="";state.isAdmin=false;state.entries=[];state.companies=[];state.solutions=[];state.members=[];state.invites=[];state.inviteLink=null;state.gameProfile=null;state.gameEvents=[];state.ticketAwards=[];ticketAchievementItems=null;state.closedTickets=0;state.pushSubs=[];document.querySelectorAll('[data-view="admin"]').forEach(b=>b.hidden=true);ticketCenter.reset();devices.reset();companyEditor.reset();features.reset();challengeRequest++;battlePass=null;challengeReady=false;inventory=[];inventoryReady=false;inventoryBusy=false;inventoryCategory="auto";inventorySeason="all";testArt=null;testArtLoaded=false;testArtBusy=false;applyPremiumArt(document,null);applyEquipment(document,[]);adminCenter.reset();seasonAdmin.reset();bpSeasonAdmin.reset();prestigeAdmin.reset();prestigeRequest++;prestigeState={revision:null,icons:{}};resetShowcases();menuEditor.reset();cardViewer.reset();profile.reset();memberAvatars.reset();memberCosmetics.reset();profileRankReady=false;menuRevision++;menuPrefs=normalizeMenu();menuReady=false;resetMenuGroups(document);applyMenu(document,menuPrefs,false,"dashboard");trophyItems=[];trophyError=false;trophyFilter="all";trophyCategory="all";document.getElementById("tp-trophy-popup")?.remove()}state.user=user||null;readTrophyPrefs();$("auth").classList.toggle("hidden",!!user);$("app").classList.toggle("hidden",!user);if(user){profile.render();const initialLoad=load().catch(fail);startupScreen?.waitForView(initialLoad);}else{startupScreen?.clearView();state.companies=[];state.entries=[];state.isAdmin=false;state.invites=[];state.inviteLink=null;state.solutions=[];state.members=[];state.ticketAwards=[];ticketAchievementItems=null;state.closedTickets=0;state.pushSubs=[];state.gameProfile=null;state.gameEvents=[];}}
+function showApp(user){if(state.user?.id!==user?.id){$("content").replaceChildren();mailInbox.reset();slaCenter.reset();state.view="dashboard";state.search="";state.filter="all";state.solutionCategory="";state.isAdmin=false;state.entries=[];state.companies=[];state.solutions=[];state.members=[];state.invites=[];state.inviteLink=null;state.gameProfile=null;state.gameEvents=[];state.ticketAwards=[];ticketAchievementItems=null;state.closedTickets=0;state.pushSubs=[];document.querySelectorAll('[data-view="admin"]').forEach(b=>b.hidden=true);ticketCenter.reset();devices.reset();companyEditor.reset();features.reset();challengeRequest++;battlePass=null;challengeReady=false;inventory=[];inventoryReady=false;inventoryBusy=false;inventoryCategory="auto";inventorySeason="all";testArt=null;testArtLoaded=false;testArtBusy=false;applyPremiumArt(document,null);applyEquipment(document,[]);adminCenter.reset();bpXpDelivery.reset();seasonAdmin.reset();bpSeasonAdmin.reset();prestigeAdmin.reset();prestigeRequest++;prestigeState={revision:null,icons:{}};resetShowcases();menuEditor.reset();cardViewer.reset();profile.reset();memberAvatars.reset();memberCosmetics.reset();profileRankReady=false;menuRevision++;menuPrefs=normalizeMenu();menuReady=false;resetMenuGroups(document);applyMenu(document,menuPrefs,false,"dashboard");trophyItems=[];trophyError=false;trophyFilter="all";trophyCategory="all";document.getElementById("tp-trophy-popup")?.remove()}state.user=user||null;readTrophyPrefs();$("auth").classList.toggle("hidden",!!user);$("app").classList.toggle("hidden",!user);if(user){if(ticketCenter.restoreMyOnReload())state.view="tickets";profile.render();const initialLoad=load().catch(fail);startupScreen?.waitForView(initialLoad);}else{startupScreen?.clearView();state.companies=[];state.entries=[];state.isAdmin=false;state.invites=[];state.inviteLink=null;state.solutions=[];state.members=[];state.ticketAwards=[];ticketAchievementItems=null;state.closedTickets=0;state.pushSubs=[];state.gameProfile=null;state.gameEvents=[];}}
 async function login(){
  const emailField=$("login-email"),passwordField=$("login-password");
  if(!emailField.reportValidity()||!passwordField.reportValidity())return;
@@ -835,8 +839,10 @@ async function disablePush(){
 }
 setInterval(()=>{if(state.user&&!document.hidden&&navigator.onLine)load().catch(console.warn)},90000);
 setInterval(()=>{if(!document.hidden)updateBpCountdown(document);},15000);
-window.addEventListener("online",()=>state.user&&load().catch(console.warn));
-document.addEventListener("visibilitychange",()=>{if(!document.hidden&&state.user)load().catch(console.warn);});
+function resumeRewardInbox(){if(!state.user)return;bpXpDelivery.invalidate();load().catch(console.warn);}
+window.addEventListener("online",resumeRewardInbox);
+navigator.serviceWorker?.addEventListener("message",e=>{if(e.data?.type==="rhtflow-bp-reward-open"&&e.source===navigator.serviceWorker.controller)resumeRewardInbox();});
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)resumeRewardInbox();});
 db.auth.onAuthStateChange((event,session)=>{
  if(event==="SIGNED_OUT"){mfaEpoch++;showApp(null);mfaLoginScreen();setMfaBusy(false);}
  else if(session?.user){setTimeout(()=>checkMfaAccess(),0);}

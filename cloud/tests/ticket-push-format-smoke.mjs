@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {stripTypeScriptTypes} from "node:module";
 import vm from "node:vm";
+import {dispatchRewardPush} from "../backend/reward-push.js";
 import {formatTicketPush,loadTicketPush,loadLinkedTicketPush,ticketPushPriorities} from "../backend/ticket-push-payload.js";
 const read=p=>readFileSync(new URL(p,import.meta.url),"utf8");
 const appUrl="https://trummcardsgit.github.io/rhtflow-test/";
@@ -32,7 +33,7 @@ for(const file of ["../backend/tp-background-push.ts","../backend/tp-background-
  sent=[];delivered=[];queries=[];let handler;
  const source=read(file).replaceAll("__APP_PATH__","rhtflow-test").replace("https://trummcardsgit.github.io/firmenplaner-updates/","https://trummcardsgit.github.io/rhtflow-test/").replace(/^import .*;\n/gm,"");
  const webpush={importVapidKeys:async()=>({}),ApplicationServer:{new:async()=>({subscribe:()=>({pushTextMessage:async payload=>sent.push(JSON.parse(payload))})})},PushMessageError:class extends Error{}};
- const context={createClient:()=>admin,webpush,loadTicketPush,loadLinkedTicketPush,Deno:{serve:fn=>{handler=fn},env:{get:()=>"fake"}},Response,Request,URL,Date,String,console:{error(){}}};
+ const context={dispatchRewardPush,createClient:()=>admin,webpush,loadTicketPush,loadLinkedTicketPush,Deno:{serve:fn=>{handler=fn},env:{get:()=>"fake"}},Response,Request,URL,Date,String,console:{error(){}}};
  vm.runInNewContext(stripTypeScriptTypes(source),context);
  const request=token=>new Request("https://test.invalid/functions/v1/tp-background-push",{method:"POST",headers:{"x-tp-cron":token,"Content-Type":"application/json"},body:JSON.stringify({action:"dispatch"})});
  const denied=await handler(request("wrong"));assert.equal(denied.status,401);assert.equal(sent.length,0);
@@ -49,9 +50,9 @@ for(const file of ["../backend/tp-background-push.ts","../backend/tp-background-
 }
 // Execute the real service worker handlers with an isolated scope and mocked OS API.
 for(const scope of ["/rhtflow-test/","/firmenplaner-updates/"]){
- const origin="https://trummcardsgit.github.io",base=origin+scope,other=origin+(scope==="/rhtflow-test/"?"/firmenplaner-updates/":"/rhtflow-test/"),listeners={},shown=[],opened=[],navigated=[],focused=[];
+ const origin="https://trummcardsgit.github.io",base=origin+scope,other=origin+(scope==="/rhtflow-test/"?"/firmenplaner-updates/":"/rhtflow-test/"),listeners={},shown=[],opened=[],navigated=[],focused=[],messaged=[];
  let navigationFails=false;
- const ownClient={url:base,async navigate(url){navigated.push(url);if(navigationFails)throw Error("navigation failed");return {focus:async()=>focused.push(url)}},async focus(){focused.push(base)}};
+ const ownClient={url:base,postMessage(data){messaged.push(data.type);},async navigate(url){navigated.push(url);if(navigationFails)throw Error("navigation failed");return {focus:async()=>focused.push(url)}},async focus(){focused.push(base)}};
  const otherClient={url:other,async navigate(){throw Error("Cross-environment navigation")},async focus(){throw Error("Cross-environment focus")}};
  vm.runInNewContext(read("../public/sw.js"),{URL,Date,String,self:{registration:{scope:base,showNotification:async(title,options)=>shown.push({title,...options})},addEventListener:(n,fn)=>listeners[n]=fn},clients:{matchAll:async()=>[otherClient,ownClient],openWindow:async url=>opened.push(url)}});
  const call=async(name,data)=>{let promise;listeners[name]({...data,waitUntil:p=>promise=p});await promise;};
@@ -61,6 +62,13 @@ for(const scope of ["/rhtflow-test/","/firmenplaner-updates/"]){
   const n=shown.at(-1);assert.equal(n.title,"LGH Hippach");assert.equal(n.body,"Netzwerkdrucker funktioniert nicht\nPriorität: "+ticketPushPriorities[priority]);assert.equal(n.data.url,base+"?ticket=3");assert.doesNotMatch(n.title+" "+n.body,/#3/);
   await call("notificationclick",{notification:{close(){},data:n.data}});assert.equal(navigated.at(-1),base+"?ticket=3");assert.equal(focused.at(-1),base+"?ticket=3");
  }
+ const navBefore=navigated.length;
+ await call("push",{data:{json:()=>({type:"bp-reward",title:"Secret",body:"Private",url:other,tag:"rhtflow-bp-reward-demo"})}});
+ const reward=shown.at(-1);assert.equal(reward.title,"RHTFLOW");assert.equal(reward.body,"Eine Überraschung wartet auf dich!");
+ assert.equal(reward.data.url,base);
+ await call("notificationclick",{notification:{close(){},data:reward.data}});
+ assert.equal(messaged.at(-1),"rhtflow-bp-reward-open");
+ assert.equal(navigated.length,navBefore);
  navigationFails=true;await call("notificationclick",{notification:{close(){},data:{url:base+"?ticket=3"}}});assert.equal(opened.at(-1),base+"?ticket=3");
  await call("push",{data:{json:()=>({title:"RHTFLOW: Ticket",body:"Ticket #3",tag:"tp-ticket-event-3",url:base+"?ticket=3"})}});assert.doesNotMatch(shown.at(-1).title+" "+shown.at(-1).body,/#3/);assert.equal(shown.at(-1).data.url,base+"?ticket=3");
  await call("push",{data:{json:()=>({title:"Erinnerung",body:"Normale Aufgabe",url:base+"?task=abc"})}});assert.equal(shown.at(-1).body,"Normale Aufgabe");
